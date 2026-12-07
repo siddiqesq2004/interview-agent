@@ -82,7 +82,7 @@ export default function Home() {
         >
           <motion.div variants={itemVariants} className="inline-flex items-center space-x-2 bg-white/10 rounded-full px-4 py-1.5 mb-8 border border-white/20 backdrop-blur-md">
             <Zap className="w-4 h-4 text-blue-300" />
-            <span className="text-sm font-medium text-blue-100">The Future of Hiring is Here</span>
+            <span className="text-sm font-medium text-blue-100">The Future of Hiring is Here — Auto-Deploy Test v1</span>
           </motion.div>
           
           <motion.h1 variants={itemVariants} className="text-5xl md:text-7xl font-extrabold tracking-tight mb-8 leading-tight">
