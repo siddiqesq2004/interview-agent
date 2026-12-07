@@ -1,0 +1,89 @@
+name: Deploy to VPS
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: # allows a manual "Run workflow" button in the Actions tab
+
+# Never run two deploys at the same time; a newer push waits for the current one.
+concurrency:
+  group: production-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Deploy over SSH
+        uses: appleboy/ssh-action@v1.2.0
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USERNAME }}
+          password: ${{ secrets.VPS_PASSWORD }}
+          port: 22
+          command_timeout: 25m
+          envs: GH_TOKEN,REPO,SHA
+          script: |
+            set -euo pipefail
+
+            # 1. Find the folder the live site runs from (Docker Compose records it on the container).
+            APP_DIR=$(docker inspect fastapi_backend \
+              --format '{{ index .Config.Labels "com.docker.compose.project.working_dir" }}' 2>/dev/null || true)
+            APP_DIR=${APP_DIR:-/opt/interview-agent}
+            echo "App directory: $APP_DIR"
+            mkdir -p "$APP_DIR"
+            cd "$APP_DIR"
+
+            # 2. Safety check: .env is not in git, so it must already exist on the server
+            #    with every secret the app needs. Abort BEFORE touching anything if not.
+            if [ ! -f .env ]; then
+              echo "::error::$APP_DIR/.env is missing. Create it on the server, then re-run this workflow."
+              exit 1
+            fi
+            MISSING=""
+            for KEY in JWT_SECRET CLAUDE_API_KEY RAPIDAPI_KEY SMTP_PASSWORD; do
+              grep -Eq "^${KEY}=.+" .env || MISSING="$MISSING $KEY"
+            done
+            if [ -n "$MISSING" ]; then
+              echo "::error::These keys are missing or empty in $APP_DIR/.env:$MISSING"
+              exit 1
+            fi
+
+            # 3. First run only: back up the current folder, then turn it into a git checkout.
+            git config --global --get-all safe.directory | grep -qx "$APP_DIR" \
+              || git config --global --add safe.directory "$APP_DIR"
+            if [ ! -d .git ]; then
+              BACKUP="/root/interview-agent-backup-$(date +%Y%m%d-%H%M%S).tar.gz"
+              echo "First deploy: backing up current files to $BACKUP"
+              tar czf "$BACKUP" --exclude=node_modules --exclude=venv --exclude=.next --exclude=uploads . || true
+              git init -q
+            fi
+
+            # 4. Get the exact commit that was pushed. The token is used only for this fetch
+            #    and is never saved in the git config. Untracked files (.env, uploads/) are kept.
+            git fetch -q --depth 1 "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" "$SHA"
+            git reset -q --hard FETCH_HEAD
+            echo "Checked out $(git rev-parse --short HEAD)"
+
+            # 5. Rebuild and restart. Database and Redis data live in Docker volumes and are kept.
+            if docker compose version >/dev/null 2>&1; then DC="docker compose"; else DC="docker-compose"; fi
+            $DC up -d --build --remove-orphans
+            docker image prune -f >/dev/null
+
+            $DC ps
+
+      - name: Check the live site responds
+        run: |
+          for i in $(seq 1 12); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' https://interview-agent.rademics.ai/ || true)
+            echo "Attempt $i: HTTP $code"
+            if [ "$code" -ge 200 ] && [ "$code" -lt 400 ]; then exit 0; fi
+            sleep 10
+          done
+          echo "::error::Site did not respond with a 2xx/3xx status after deploy"
+          exit 1
