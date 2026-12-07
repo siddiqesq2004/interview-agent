@@ -26,12 +26,7 @@ export default function InterviewPreview() {
   const [shots, setShots] = useState(1);
 
   useEffect(() => {
-    if (reduce) {
-      setTyped(ANSWER.length);
-      setScore(SCORE);
-      setShots(SNAPSHOTS.length);
-      return;
-    }
+    if (reduce) return; // finished state is derived below
 
     const timers: ReturnType<typeof setTimeout>[] = [];
     let typeTimer: ReturnType<typeof setInterval> | undefined;
@@ -78,7 +73,11 @@ export default function InterviewPreview() {
     };
   }, [reduce]);
 
-  const answering = typed < ANSWER.length;
+  // Reduced motion: show the finished state instead of animating
+  const typedLen = reduce ? ANSWER.length : typed;
+  const scoreNow = reduce ? SCORE : score;
+  const shotCount = reduce ? SNAPSHOTS.length : shots;
+  const answering = typedLen < ANSWER.length;
 
   return (
     <div className="rounded-2xl border border-white/10 bg-[#011670] shadow-[0_24px_48px_-12px_rgba(0,0,0,0.45)]">
@@ -114,8 +113,8 @@ export default function InterviewPreview() {
             <div className="relative rounded-xl border border-white/10 bg-white/[0.04] p-4 text-[15px] leading-relaxed">
               <span className="invisible">{ANSWER}</span>
               <span className="absolute inset-4 text-convolvulus/85">
-                {ANSWER.slice(0, typed)}
-                {answering && typed > 0 && (
+                {ANSWER.slice(0, typedLen)}
+                {answering && typedLen > 0 && (
                   <span className="ml-0.5 inline-block h-4 w-px translate-y-0.5 bg-convolvulus/70" />
                 )}
               </span>
@@ -128,13 +127,13 @@ export default function InterviewPreview() {
           <div>
             <p className="text-xs text-convolvulus/50">Answer score</p>
             <p className={`${MONO} mt-1 text-3xl font-medium tabular-nums text-convolvulus`}>
-              {score}
+              {scoreNow}
               <span className="text-base text-convolvulus/40">/100</span>
             </p>
             <div className="mt-3 h-1 overflow-hidden rounded-full bg-white/10">
               <div
                 className="h-full origin-left rounded-full bg-convolvulus transition-transform duration-100"
-                style={{ transform: `scaleX(${score / 100})` }}
+                style={{ transform: `scaleX(${scoreNow / 100})` }}
               />
             </div>
           </div>
@@ -146,7 +145,7 @@ export default function InterviewPreview() {
             </p>
             <ul className="space-y-2.5">
               <AnimatePresence initial={false}>
-                {SNAPSHOTS.slice(0, shots).map((s) => (
+                {SNAPSHOTS.slice(0, shotCount).map((s) => (
                   <motion.li
                     key={s.time}
                     initial={{ opacity: 0, y: 4 }}
