@@ -97,7 +97,7 @@ export default function StudentRegisterPage() {
         <h2 className="text-3xl font-bold text-slate-900 mb-2 text-center">Student Registration</h2>
         <p className="text-slate-600 text-center mb-8">
           {step === 1 
-            ? "Start your 7-day free trial. After the trial period, your subscription will automatically renew according to the selected subscription plan unless cancelled."
+            ? "Create your free student account to get matched to roles and take AI interviews."
             : "Enter the verification code sent to your email to complete registration."}
         </p>
 
@@ -145,13 +145,17 @@ export default function StudentRegisterPage() {
               <label className="flex items-start space-x-3">
                 <input type="checkbox" required className="mt-1 rounded bg-white border-slate-300 text-imperial focus:ring-imperial" />
                 <span className="text-sm text-slate-600">
-                  I agree to the recurring payment terms and understand I will be charged after the 7-day trial ends unless I cancel.
+                  I agree to the{" "}
+                  <Link href="/terms" target="_blank" className="text-imperial underline underline-offset-2">Terms and conditions</Link>
+                  {" "}and the{" "}
+                  <Link href="/privacy" target="_blank" className="text-imperial underline underline-offset-2">Privacy policy</Link>, including
+                  webcam snapshots during interviews and sharing my results with the companies I apply to.
                 </span>
               </label>
             </div>
             
             <button type="submit" disabled={loading || !isCaptchaValid} className="w-full bg-imperial hover:bg-imperial/90 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold py-2.5 rounded-lg transition-colors mt-6">
-              {loading ? "Processing..." : "Start Free Trial"}
+              {loading ? "Processing..." : "Create account"}
             </button>
 
           </form>

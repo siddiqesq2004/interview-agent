@@ -85,7 +85,7 @@ export default function InterviewPreview() {
       <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
         <div>
           <p className="text-sm font-medium text-convolvulus">Frontend Developer · Round 1</p>
-          <p className={`${MONO} mt-1 text-xs text-convolvulus/50`}>Question 3 of 6</p>
+          <p className={`${MONO} mt-1 text-xs text-convolvulus/60`}>Question 3 of 6</p>
         </div>
         <div className="flex items-center gap-2 text-xs text-convolvulus/70">
           <span className="relative flex h-2 w-2">
@@ -100,12 +100,12 @@ export default function InterviewPreview() {
         {/* Transcript */}
         <div className="space-y-5 p-5">
           <div>
-            <p className={`${MONO} mb-2 text-xs text-convolvulus/50`}>Interviewer</p>
+            <p className={`${MONO} mb-2 text-xs text-convolvulus/60`}>Interviewer</p>
             <p className="text-[15px] leading-relaxed text-convolvulus">{QUESTION}</p>
           </div>
 
           <div>
-            <p className={`${MONO} mb-2 flex items-center gap-2 text-xs text-convolvulus/50`}>
+            <p className={`${MONO} mb-2 flex items-center gap-2 text-xs text-convolvulus/60`}>
               Aisha K.
               {answering && <Mic className="h-3 w-3" strokeWidth={1.5} />}
             </p>
@@ -125,10 +125,10 @@ export default function InterviewPreview() {
         {/* Side panel: score + proctoring log */}
         <div className="flex flex-col gap-6 border-t border-white/10 p-5 sm:border-l sm:border-t-0">
           <div>
-            <p className="text-xs text-convolvulus/50">Answer score</p>
+            <p className="text-xs text-convolvulus/60">Answer score</p>
             <p className={`${MONO} mt-1 text-3xl font-medium tabular-nums text-convolvulus`}>
               {scoreNow}
-              <span className="text-base text-convolvulus/40">/100</span>
+              <span className="text-base text-convolvulus/60">/100</span>
             </p>
             <div className="mt-3 h-1 overflow-hidden rounded-full bg-white/10">
               <div
@@ -139,7 +139,7 @@ export default function InterviewPreview() {
           </div>
 
           <div>
-            <p className="mb-3 flex items-center gap-2 text-xs text-convolvulus/50">
+            <p className="mb-3 flex items-center gap-2 text-xs text-convolvulus/60">
               <Camera className="h-3.5 w-3.5" strokeWidth={1.5} />
               Proctoring
             </p>
@@ -153,13 +153,13 @@ export default function InterviewPreview() {
                     transition={{ duration: 0.3, ease: EASE }}
                     className="text-xs"
                   >
-                    <span className={`${MONO} block tabular-nums text-convolvulus/45`}>{s.time}</span>
+                    <span className={`${MONO} block tabular-nums text-convolvulus/60`}>{s.time}</span>
                     <span className="text-convolvulus/80">{s.label}</span>
                   </motion.li>
                 ))}
               </AnimatePresence>
             </ul>
-            <p className="mt-4 text-xs text-convolvulus/45">No video recorded</p>
+            <p className="mt-4 text-xs text-convolvulus/60">No video recorded</p>
           </div>
         </div>
       </div>

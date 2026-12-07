@@ -1,0 +1,65 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import LegalPage, { Section } from "@/components/landing/LegalPage";
+import { BUSINESS } from "@/components/landing/legal";
+
+export const metadata: Metadata = {
+  title: "Cookie policy · Interview Agent",
+  description: "What Interview Agent stores in your browser and why.",
+};
+
+const ROWS = [
+  { name: "token", kind: "Local storage", purpose: "Keeps you signed in.", lasts: "Until you sign out or it expires (8 days)" },
+  { name: "cookie-notice-dismissed", kind: "Local storage", purpose: "Remembers that you closed the cookie notice.", lasts: "Until you clear your browser data" },
+];
+
+export default function CookiesPage() {
+  return (
+    <LegalPage
+      title="Cookie policy"
+      intro={`${BUSINESS.product} stores only what it needs to work. There are no analytics, advertising or tracking cookies, and no third-party embeds.`}
+    >
+      <Section title="What we store">
+        <div className="overflow-x-auto rounded-xl border border-[#0E1430]/[0.08] bg-white">
+          <table className="w-full text-left text-[15px]">
+            <thead className="text-[#0E1430]">
+              <tr className="border-b border-[#0E1430]/[0.08]">
+                <th scope="col" className="px-4 py-3 font-medium">Name</th>
+                <th scope="col" className="px-4 py-3 font-medium">Type</th>
+                <th scope="col" className="px-4 py-3 font-medium">Purpose</th>
+                <th scope="col" className="px-4 py-3 font-medium">How long</th>
+              </tr>
+            </thead>
+            <tbody>
+              {ROWS.map((r) => (
+                <tr key={r.name} className="border-b border-[#0E1430]/[0.06] last:border-0 align-top">
+                  <td className="px-4 py-3 font-mono text-sm text-[#0E1430]">{r.name}</td>
+                  <td className="px-4 py-3">{r.kind}</td>
+                  <td className="px-4 py-3">{r.purpose}</td>
+                  <td className="px-4 py-3">{r.lasts}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p>Both are strictly necessary, so the site does not ask for consent before setting them.</p>
+      </Section>
+
+      <Section title="Camera and microphone">
+        <p>During interviews and device checks your browser asks for permission to use your camera and microphone. That permission is managed by your browser, not by cookies, and you can withdraw it in your browser settings. See the <Link href="/privacy">privacy policy</Link> for what we do with snapshots and audio.</p>
+      </Section>
+
+      <Section title="Removing stored data">
+        <p>Signing out removes the sign-in token. You can also clear site data for {BUSINESS.site} in your browser settings at any time.</p>
+      </Section>
+
+      <Section title="Changes">
+        <p>If we ever add analytics or other optional cookies, we will update this page and ask for your consent first.</p>
+      </Section>
+
+      <Section title="Contact">
+        <p>Questions: <a href={`mailto:${BUSINESS.email}`}>{BUSINESS.email}</a>.</p>
+      </Section>
+    </LegalPage>
+  );
+}

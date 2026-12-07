@@ -24,7 +24,7 @@ export default function ScreenFrame({ src, width, height, alt, route, tone = "li
     >
       <figcaption
         className={`flex items-center gap-2 border-b px-4 py-2.5 text-xs ${MONO} ${
-          dark ? "border-white/10 text-convolvulus/55" : "border-[#0E1430]/[0.06] text-[#767C92]"
+          dark ? "border-white/10 text-convolvulus/55" : "border-[#0E1430]/[0.06] text-[#5F6478]"
         }`}
       >
         <span className={`h-1.5 w-1.5 rounded-full ${dark ? "bg-convolvulus/40" : "bg-[#0E1430]/25"}`} />

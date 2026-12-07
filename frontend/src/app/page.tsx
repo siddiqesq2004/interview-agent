@@ -9,12 +9,13 @@ import InterviewPreview from "@/components/InterviewPreview";
 import ScreenFrame, { MONO } from "@/components/landing/ScreenFrame";
 import FeatureRow from "@/components/landing/FeatureRow";
 import Faq, { type FaqItem } from "@/components/landing/Faq";
+import SiteFooter from "@/components/landing/SiteFooter";
+import CookieNotice from "@/components/landing/CookieNotice";
 
 const EASE = [0.22, 1, 0.36, 1] as const;
 
 const NAV = [
   { href: "#students", label: "For students" },
-  { href: "#companies", label: "For companies" },
   { href: "#how-it-works", label: "How it works" },
   { href: "#faq", label: "FAQ" },
 ];
@@ -52,8 +53,12 @@ const FAQ: FaqItem[] = [
     a: "They are generated from the job description and your resume, so each interview fits the role you applied for.",
   },
   {
-    q: "How are candidates ranked for companies?",
-    a: "Each applicant has a resume match score for the role and, after the interview, scores for fluency, conceptual understanding, technical accuracy and problem solving, plus an AI recommendation.",
+    q: "What is in my interview score?",
+    a: "Separate scores for fluency, conceptual understanding, technical accuracy and problem solving, with a short summary of your strengths and what to work on.",
+  },
+  {
+    q: "What happens to my data?",
+    a: "Your resume, answers and snapshots are used to run and score your interviews, and are shared only with the companies you apply to. Answer audio is deleted once it has been transcribed. The privacy policy has the details, including how to delete your account.",
   },
 ];
 
@@ -280,65 +285,8 @@ export default function Home() {
           </div>
         </section>
 
-        {/* ============ Companies (brand blue band) ============ */}
-        <section id="companies" className="scroll-mt-4 bg-imperial text-convolvulus py-24 md:py-32">
-          <div className="max-w-7xl mx-auto px-6 md:px-8">
-            <div className="max-w-2xl mb-16 md:mb-24">
-              <p className={`${MONO} text-sm text-convolvulus/60 mb-4`}>For companies</p>
-              <h2 className="text-3xl md:text-[44px] font-semibold tracking-tight leading-[1.1]">
-                A ranked shortlist, not a pile of resumes
-              </h2>
-              <p className="mt-5 text-lg text-convolvulus/75 leading-relaxed">
-                Post a role and every applicant arrives with a resume match, an AI interview score and a proctoring record.
-              </p>
-            </div>
-
-            <div className="space-y-24 md:space-y-32">
-              <FeatureRow
-                tone="dark"
-                title="Every candidate on one board"
-                body="See resume match, interview score and proctoring status side by side. Filter by stage and move people forward in one click."
-                points={["Shortlist, waitlist, hire or reject", "Filter by stage", "Clean proctoring flag on every card"]}
-                visual={
-                  <ScreenFrame
-                    tone="dark" src="/landing/company-pipeline.png" width={2304} height={1280} route="/company/jobs/applications"
-                    alt="Candidate pipeline with cards showing resume, AI interview and proctoring scores for each applicant"
-                  />
-                }
-              />
-
-              <FeatureRow
-                tone="dark"
-                reverse
-                title="Read the interview, not just the score"
-                body="Each report breaks the result into fluency, conceptual, technical and problem-solving scores, with a summary, strengths and gaps. The full transcript is one tab away."
-                points={["AI recommendation for every candidate", "Question-by-question transcript and feedback", "Decide from the report itself"]}
-                visual={
-                  <ScreenFrame
-                    tone="dark" src="/landing/company-report.png" width={2048} height={1506} route="/company/candidates/report"
-                    alt="AI report for a candidate marked strong hire with an overall score of 86% and four sub-scores"
-                  />
-                }
-              />
-
-              <FeatureRow
-                tone="dark"
-                title="Proctored, not recorded"
-                body="Candidates keep their camera on while the system takes still snapshots at random intervals. Nothing is filmed, and only your team sees the snapshots."
-                points={["Timestamped webcam snapshots", "Clean or flagged record per interview", "No continuous video stored"]}
-                visual={
-                  <ScreenFrame
-                    tone="dark" src="/landing/company-snapshots.png" width={2048} height={1116} route="/company/candidates/proctoring"
-                    alt="Proctoring log with four timestamped webcam snapshots and a clean proctoring record"
-                  />
-                }
-              />
-            </div>
-          </div>
-        </section>
-
         {/* ============ How it works ============ */}
-        <section id="how-it-works" className="scroll-mt-4 py-24 md:py-32">
+        <section id="how-it-works" className="scroll-mt-4 pb-24 md:pb-32">
           <div className="max-w-7xl mx-auto px-6 md:px-8">
             <h2 className="text-3xl md:text-[44px] font-semibold tracking-tight leading-[1.1] text-[#0E1430] max-w-2xl">
               From resume to shortlist in four steps
@@ -370,7 +318,7 @@ export default function Home() {
                 Questions, answered
               </h2>
               <p className="mt-5 text-lg text-[#4B5168] leading-relaxed">
-                What students and hiring teams ask before their first interview.
+                What students ask before their first interview.
               </p>
             </div>
             <div className="lg:col-span-8">
@@ -379,44 +327,8 @@ export default function Home() {
           </div>
         </section>
 
-        {/* ============ Footer ============ */}
-        <footer className="border-t border-[#0E1430]/[0.08]">
-          <div className="max-w-7xl mx-auto px-6 md:px-8 py-14 grid gap-10 sm:grid-cols-2 lg:grid-cols-12">
-            <div className="lg:col-span-6">
-              <Link href="/" className="inline-flex items-center gap-3">
-                <span className="grid h-9 w-9 place-items-center rounded-lg bg-imperial">
-                  <img src="/logo.png" alt="" className="h-6 w-6 object-contain" />
-                </span>
-                <span className="text-base font-semibold text-[#0E1430]">Interview Agent</span>
-              </Link>
-              <p className="mt-4 max-w-sm text-[15px] leading-relaxed text-[#4B5168]">
-                AI-run first-round interviews with resume matching and proctoring that never records video.
-              </p>
-            </div>
-            <div className="lg:col-span-3">
-              <p className="text-sm font-medium text-[#0E1430]">Product</p>
-              <ul className="mt-4 space-y-3 text-[15px] text-[#4B5168]">
-                {NAV.map((n) => (
-                  <li key={n.href}>
-                    <a href={n.href} className="hover:text-[#0E1430] transition-colors">{n.label}</a>
-                  </li>
-                ))}
-              </ul>
-            </div>
-            <div className="lg:col-span-3">
-              <p className="text-sm font-medium text-[#0E1430]">Account</p>
-              <ul className="mt-4 space-y-3 text-[15px] text-[#4B5168]">
-                <li><Link href="/auth/login" className="hover:text-[#0E1430] transition-colors">Sign in</Link></li>
-                <li><Link href="/auth/register/student" className="hover:text-[#0E1430] transition-colors">Register as a student</Link></li>
-              </ul>
-            </div>
-          </div>
-          <div className="border-t border-[#0E1430]/[0.06]">
-            <p className={`max-w-7xl mx-auto px-6 md:px-8 py-6 text-xs text-[#767C92] ${MONO}`}>
-              © 2026 Interview Agent
-            </p>
-          </div>
-        </footer>
+        <SiteFooter />
+        <CookieNotice />
       </div>
     </MotionConfig>
   );
