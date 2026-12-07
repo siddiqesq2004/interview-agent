@@ -24,18 +24,18 @@ export default function Home() {
   return (
     <div className="min-h-screen bg-imperial text-convolvulus overflow-hidden font-sans selection:bg-convolvulus selection:text-imperial">
       {/* Navigation */}
-      <nav className="relative z-10 flex justify-between items-center px-6 md:px-8 py-5 max-w-7xl mx-auto">
-        <Link href="/" className="flex items-center gap-3">
+      <nav className="relative z-10 flex justify-between items-center gap-4 px-5 sm:px-6 md:px-8 py-5 max-w-7xl mx-auto">
+        <Link href="/" className="flex items-center gap-2 sm:gap-3">
           <img src="/logo.png" alt="" className="w-8 h-8 sm:w-10 sm:h-10 object-contain" />
-          <span className="text-base sm:text-lg font-semibold tracking-tight whitespace-nowrap">Interview Agent</span>
+          <span className="hidden min-[360px]:inline text-[15px] sm:text-lg font-semibold tracking-tight whitespace-nowrap">Interview Agent</span>
         </Link>
-        <div className="flex gap-4 sm:gap-6 items-center">
+        <div className="flex gap-3 sm:gap-6 items-center shrink-0">
           <Link href="/auth/login" className="text-sm whitespace-nowrap text-convolvulus/75 hover:text-convolvulus transition-colors">
             Sign in
           </Link>
           <Link
             href="/auth/register/student"
-            className="text-sm bg-convolvulus text-imperial px-4 py-2 rounded-lg font-medium hover:bg-white transition-[background-color,transform] active:scale-[0.98]"
+            className="text-sm bg-convolvulus text-imperial px-3 sm:px-4 py-2 rounded-lg font-medium hover:bg-white transition-[background-color,transform] active:scale-[0.98]"
           >
             Register
           </Link>
