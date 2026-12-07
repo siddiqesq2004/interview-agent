@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { motion, MotionConfig, Variants } from "framer-motion";
-import { GraduationCap, ArrowRight, Building2, Menu, X } from "lucide-react";
+import { GraduationCap, ArrowRight, Menu, X } from "lucide-react";
 import InterviewPreview from "@/components/InterviewPreview";
 import ScreenFrame, { MONO } from "@/components/landing/ScreenFrame";
 import FeatureRow from "@/components/landing/FeatureRow";
@@ -54,10 +54,6 @@ const FAQ: FaqItem[] = [
   {
     q: "How are candidates ranked for companies?",
     a: "Each applicant has a resume match score for the role and, after the interview, scores for fluency, conceptual understanding, technical accuracy and problem solving, plus an AI recommendation.",
-  },
-  {
-    q: "How does a company get started?",
-    a: "Register your company and our team reviews the account. Once it is approved you can post roles and start receiving ranked applicants.",
   },
 ];
 
@@ -160,13 +156,6 @@ export default function Home() {
                     Apply as a candidate
                     <ArrowRight className="w-[18px] h-[18px] transition-transform group-hover:translate-x-0.5" strokeWidth={1.5} />
                   </Link>
-                  <a
-                    href="#companies"
-                    className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-lg font-medium text-convolvulus border border-white/15 hover:bg-white/[0.06] transition-colors"
-                  >
-                    <Building2 className="w-[18px] h-[18px]" strokeWidth={1.5} />
-                    For companies
-                  </a>
                 </motion.div>
               </motion.div>
 
@@ -302,13 +291,6 @@ export default function Home() {
               <p className="mt-5 text-lg text-convolvulus/75 leading-relaxed">
                 Post a role and every applicant arrives with a resume match, an AI interview score and a proctoring record.
               </p>
-              <Link
-                href="/auth/register/company"
-                className="mt-8 inline-flex items-center gap-2 bg-convolvulus text-imperial px-5 py-3 rounded-lg font-medium hover:bg-white transition-[background-color,transform] active:scale-[0.98]"
-              >
-                Register your company
-                <ArrowRight className="w-[18px] h-[18px]" strokeWidth={1.5} />
-              </Link>
             </div>
 
             <div className="space-y-24 md:space-y-32">
@@ -397,32 +379,6 @@ export default function Home() {
           </div>
         </section>
 
-        {/* ============ Closing call to action ============ */}
-        <section className="px-6 md:px-8 pb-24 md:pb-32">
-          <div className="max-w-7xl mx-auto rounded-3xl bg-imperial text-convolvulus px-6 py-16 md:px-16 md:py-20 grid gap-10 lg:grid-cols-12 items-center">
-            <div className="lg:col-span-7">
-              <h2 className="text-3xl md:text-[44px] font-semibold tracking-tight leading-[1.1]">Start with your resume</h2>
-              <p className="mt-5 text-lg text-convolvulus/75 leading-relaxed max-w-xl">
-                Students get matched to roles and can practice before every interview. Companies get a scored shortlist for every role.
-              </p>
-            </div>
-            <div className="lg:col-span-5 flex flex-col sm:flex-row lg:justify-end gap-3">
-              <Link
-                href="/auth/register/student"
-                className="inline-flex items-center justify-center gap-2 bg-convolvulus text-imperial px-6 py-3.5 rounded-lg font-medium hover:bg-white transition-[background-color,transform] active:scale-[0.98]"
-              >
-                Apply as a candidate
-              </Link>
-              <Link
-                href="/auth/register/company"
-                className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-lg font-medium border border-white/15 hover:bg-white/[0.06] transition-colors"
-              >
-                Register your company
-              </Link>
-            </div>
-          </div>
-        </section>
-
         {/* ============ Footer ============ */}
         <footer className="border-t border-[#0E1430]/[0.08]">
           <div className="max-w-7xl mx-auto px-6 md:px-8 py-14 grid gap-10 sm:grid-cols-2 lg:grid-cols-12">
@@ -452,7 +408,6 @@ export default function Home() {
               <ul className="mt-4 space-y-3 text-[15px] text-[#4B5168]">
                 <li><Link href="/auth/login" className="hover:text-[#0E1430] transition-colors">Sign in</Link></li>
                 <li><Link href="/auth/register/student" className="hover:text-[#0E1430] transition-colors">Register as a student</Link></li>
-                <li><Link href="/auth/register/company" className="hover:text-[#0E1430] transition-colors">Register your company</Link></li>
               </ul>
             </div>
           </div>
