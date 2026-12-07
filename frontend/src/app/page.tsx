@@ -2,123 +2,93 @@
 
 import Link from "next/link";
 import { motion, Variants } from "framer-motion";
-import { BrainCircuit, Building2, GraduationCap, Video, CheckCircle2, ArrowRight, ShieldCheck, Zap } from "lucide-react";
+import { GraduationCap, Video, CheckCircle2, ArrowRight, ShieldCheck } from "lucide-react";
+import InterviewPreview from "@/components/InterviewPreview";
 
-const FloatingShape = ({ delay = 0, duration = 15, size = "w-64 h-64", color = "bg-blue-500/20", initialPosition = { x: 0, y: 0 } }) => (
-  <motion.div
-    className={`absolute rounded-full blur-[100px] ${size} ${color} -z-10 pointer-events-none`}
-    initial={initialPosition}
-    animate={{
-      x: [initialPosition.x, initialPosition.x + 100, initialPosition.x - 50, initialPosition.x],
-      y: [initialPosition.y, initialPosition.y - 100, initialPosition.y + 50, initialPosition.y],
-      scale: [1, 1.2, 0.9, 1],
-    }}
-    transition={{
-      duration,
-      repeat: Infinity,
-      ease: "easeInOut",
-      delay,
-    }}
-  />
-);
+const EASE = [0.22, 1, 0.36, 1] as const;
 
 export default function Home() {
   const containerVariants: Variants = {
     hidden: { opacity: 0 },
     visible: {
       opacity: 1,
-      transition: {
-        staggerChildren: 0.2,
-      },
+      transition: { staggerChildren: 0.06 },
     },
   };
 
   const itemVariants: Variants = {
-    hidden: { opacity: 0, y: 20 },
-    visible: { opacity: 1, y: 0, transition: { duration: 0.6, ease: "easeOut" } },
+    hidden: { opacity: 0, y: 12 },
+    visible: { opacity: 1, y: 0, transition: { duration: 0.4, ease: EASE } },
   };
 
   return (
     <div className="min-h-screen bg-imperial text-convolvulus overflow-hidden font-sans selection:bg-convolvulus selection:text-imperial">
-      {/* Dynamic Background Elements */}
-      <div className="absolute inset-0 z-0 overflow-hidden pointer-events-none">
-        <FloatingShape size="w-[800px] h-[800px]" color="bg-convolvulus/15" initialPosition={{ x: -200, y: -200 }} duration={25} />
-        <FloatingShape size="w-[600px] h-[600px]" color="bg-blue-400/20" initialPosition={{ x: 800, y: 200 }} duration={20} delay={2} />
-        <FloatingShape size="w-[500px] h-[500px]" color="bg-purple-400/15" initialPosition={{ x: 300, y: 600 }} duration={22} delay={5} />
-      </div>
-
       {/* Navigation */}
-      <nav className="relative z-10 flex justify-between items-center px-8 py-6 max-w-7xl mx-auto">
-        <div className="flex items-center space-x-3">
-          <img src="/logo.png" alt="Logo" className="w-16 h-16 object-contain" />
-          <span className="text-2xl font-bold tracking-tight">Interview Agent</span>
-        </div>
-        <div className="flex space-x-6 items-center">
-          <Link href="/auth/login" className="text-convolvulus/80 hover:text-white transition-colors font-medium">
-            Sign In
+      <nav className="relative z-10 flex justify-between items-center px-6 md:px-8 py-5 max-w-7xl mx-auto">
+        <Link href="/" className="flex items-center gap-3">
+          <img src="/logo.png" alt="" className="w-8 h-8 sm:w-10 sm:h-10 object-contain" />
+          <span className="text-base sm:text-lg font-semibold tracking-tight whitespace-nowrap">Interview Agent</span>
+        </Link>
+        <div className="flex gap-4 sm:gap-6 items-center">
+          <Link href="/auth/login" className="text-sm whitespace-nowrap text-convolvulus/75 hover:text-convolvulus transition-colors">
+            Sign in
           </Link>
-          {/* <Link 
-            href="/auth/register/company" 
-            className="bg-convolvulus text-imperial px-6 py-2.5 rounded-full font-semibold hover:shadow-lg hover:shadow-white/20 transition-all active:scale-95"
-          >
-            Post a Job
-          </Link> */}
-          <Link 
-            href="/auth/register/student" 
-            className="bg-convolvulus text-imperial px-6 py-2.5 rounded-full font-semibold hover:shadow-lg hover:shadow-white/20 transition-all active:scale-95"
+          <Link
+            href="/auth/register/student"
+            className="text-sm bg-convolvulus text-imperial px-4 py-2 rounded-lg font-medium hover:bg-white transition-[background-color,transform] active:scale-[0.98]"
           >
             Register
           </Link>
         </div>
       </nav>
 
-      <main className="relative z-10 max-w-7xl mx-auto px-8 pb-24">
+      <main className="relative z-10 max-w-7xl mx-auto px-6 md:px-8 pb-24">
         {/* Hero Section */}
-        <motion.section 
-          className="pt-20 pb-32 text-center max-w-4xl mx-auto"
-          variants={containerVariants}
-          initial="hidden"
-          animate="visible"
-        >
-          <motion.div variants={itemVariants} className="inline-flex items-center space-x-2 bg-white/10 rounded-full px-4 py-1.5 mb-8 border border-white/20 backdrop-blur-md">
-            <Zap className="w-4 h-4 text-blue-300" />
-            <span className="text-sm font-medium text-blue-100">The Future of Hiring is Here</span>
-          </motion.div>
-          
-          <motion.h1 variants={itemVariants} className="text-5xl md:text-7xl font-extrabold tracking-tight mb-8 leading-tight">
-            Next-Gen AI <br />
-            <span className="text-transparent bg-clip-text bg-gradient-to-r from-convolvulus to-blue-300">
-              Interview Agent
-            </span>
-          </motion.h1>
-          
-          <motion.p variants={itemVariants} className="text-xl md:text-2xl text-convolvulus/80 mb-12 leading-relaxed">
-            Bridging the gap between top companies and exceptional students through intelligent AI matching and automated, proctored interviews.
-          </motion.p>
-          
-          <motion.div variants={itemVariants} className="flex flex-col sm:flex-row justify-center items-center space-y-4 sm:space-y-0 sm:space-x-6">
-            {/* <Link 
-              href="/auth/register/company" 
-              className="w-full sm:w-auto bg-convolvulus text-imperial px-8 py-4 rounded-full font-bold text-lg hover:shadow-[0_0_40px_rgba(245,242,243,0.3)] transition-all flex items-center justify-center space-x-2 group"
+        <section className="grid lg:grid-cols-[1fr_1.1fr] gap-12 lg:gap-16 items-center pt-12 pb-24 lg:pt-16 lg:pb-32 lg:min-h-[calc(100vh-80px)]">
+          <motion.div variants={containerVariants} initial="hidden" animate="visible">
+            <motion.h1
+              variants={itemVariants}
+              className="text-4xl sm:text-5xl lg:text-6xl font-semibold tracking-tight leading-[1.05] mb-6"
             >
-              <Building2 className="w-5 h-5" />
-              <span>Hire Top Talent</span>
-              <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
-            </Link> */}
-            <Link 
-              href="/auth/register/student" 
-              className="w-full sm:w-auto bg-convolvulus text-imperial px-8 py-4 rounded-full font-bold text-lg hover:shadow-[0_0_40px_rgba(245,242,243,0.3)] transition-all flex items-center justify-center space-x-2 group"
-            >
-              <GraduationCap className="w-5 h-5" />
-              <span>Apply as a Candidate</span>
-              <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
-            </Link>
+              First-round interviews, run and scored by AI
+            </motion.h1>
+
+            <motion.p variants={itemVariants} className="text-lg md:text-xl text-convolvulus/75 leading-relaxed mb-10 max-w-xl">
+              Upload your resume, get matched to roles, and take a proctored interview whenever you are ready.
+              Companies see your answers and score. Your camera is on, but video is never recorded.
+            </motion.p>
+
+            <motion.div variants={itemVariants} className="flex flex-col sm:flex-row gap-3">
+              <Link
+                href="/auth/register/student"
+                className="group inline-flex items-center justify-center gap-2 bg-convolvulus text-imperial px-6 py-3.5 rounded-lg font-medium hover:bg-white transition-[background-color,transform] active:scale-[0.98]"
+              >
+                <GraduationCap className="w-[18px] h-[18px]" strokeWidth={1.5} />
+                Apply as a candidate
+                <ArrowRight className="w-[18px] h-[18px] transition-transform group-hover:translate-x-0.5" strokeWidth={1.5} />
+              </Link>
+              <a
+                href="#how-it-works"
+                className="inline-flex items-center justify-center px-6 py-3.5 rounded-lg font-medium text-convolvulus border border-white/15 hover:bg-white/[0.06] transition-colors"
+              >
+                How it works
+              </a>
+            </motion.div>
           </motion.div>
-        </motion.section>
+
+          <motion.div
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.5, ease: EASE, delay: 0.2 }}
+          >
+            <InterviewPreview />
+          </motion.div>
+        </section>
 
         {/* How It Works Section */}
-        <motion.section 
-          className="py-20 border-t border-white/10"
+        <motion.section
+          id="how-it-works"
+          className="py-20 border-t border-white/10 scroll-mt-8"
           initial={{ opacity: 0, y: 40 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
