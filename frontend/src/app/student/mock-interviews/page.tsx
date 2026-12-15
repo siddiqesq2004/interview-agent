@@ -41,6 +41,22 @@ interface MockApplication {
   attempts: Attempt[];
 }
 
+// The server stores times in UTC without a timezone marker, so mark them as UTC
+// before converting, then always show them in India time.
+const formatIST = (iso: string) => {
+  const hasZone = /([zZ]|[+-]\d{2}:?\d{2})$/.test(iso);
+  const d = new Date(hasZone ? iso : `${iso}Z`);
+  return d.toLocaleString("en-IN", {
+    timeZone: "Asia/Kolkata",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  });
+};
+
 export default function StudentMockInterviews() {
   const router = useRouter();
   const [applications, setApplications] = useState<MockApplication[]>([]);
@@ -177,6 +193,7 @@ export default function StudentMockInterviews() {
                     <div className="flex flex-wrap gap-3 mt-2 text-sm text-slate-500">
                       <span className="flex items-center"><Building2 className="w-4 h-4 mr-1 text-slate-400" />{app.job.company_name}</span>
                       <span className="flex items-center"><MapPin className="w-4 h-4 mr-1 text-slate-400" />{app.job.location}</span>
+                      <span className="flex items-center"><Clock className="w-4 h-4 mr-1 text-slate-400" />{formatIST(app.attempts.length > 0 ? app.attempts[0].created_at : app.created_at)}</span>
                     </div>
                   </div>
                   
@@ -222,7 +239,7 @@ export default function StudentMockInterviews() {
                             {index === 0 && <span className="ml-2 text-xs bg-imperial/10 text-imperial px-2 py-0.5 rounded-full">Latest</span>}
                           </span>
                           <span className="text-xs text-slate-500">
-                            {new Date(attempt.created_at).toLocaleDateString()} at {new Date(attempt.created_at).toLocaleTimeString()}
+                            {formatIST(attempt.created_at)}
                           </span>
                         </div>
                         
