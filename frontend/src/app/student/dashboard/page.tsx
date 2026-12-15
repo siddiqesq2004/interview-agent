@@ -18,6 +18,7 @@ interface Student {
   name: string;
   college: string;
   degree: string;
+  profile_pic_url?: string | null;
 }
 
 interface ResumeAnalysis {
@@ -447,6 +448,16 @@ export default function StudentDashboard() {
     return <div className="animate-pulse text-slate-500">Loading dashboard...</div>;
   }
 
+  // Profile completion from real data: name, college, profile photo, resume (25% each)
+  const profileChecks = [
+    { label: "name", done: !!student.name?.trim() },
+    { label: "college", done: !!student.college?.trim() },
+    { label: "profile photo", done: !!student.profile_pic_url },
+    { label: "resume", done: !!latestResume },
+  ];
+  const profilePercent = Math.round((profileChecks.filter(c => c.done).length / profileChecks.length) * 100);
+  const profileMissing = profileChecks.filter(c => !c.done).map(c => c.label);
+
   return (
     <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
       
@@ -679,9 +690,14 @@ export default function StudentDashboard() {
           <div className="bg-white border border-slate-200 rounded-2xl p-8 shadow-sm">
             <h3 className="text-lg font-bold text-slate-900 mb-4">Your Progress</h3>
             <div className="space-y-4">
-              <div className="flex justify-between items-center border-b border-slate-100 pb-3">
-                <span className="text-slate-600">Profile Complete</span>
-                <span className="font-bold text-emerald-600">80%</span>
+              <div className="border-b border-slate-100 pb-3">
+                <div className="flex justify-between items-center">
+                  <span className="text-slate-600">Profile Complete</span>
+                  <span className={`font-bold ${profilePercent === 100 ? "text-emerald-600" : "text-amber-600"}`}>{profilePercent}%</span>
+                </div>
+                {profileMissing.length > 0 && (
+                  <p className="text-xs text-slate-500 mt-1">Add your {profileMissing.join(", ")} to complete it.</p>
+                )}
               </div>
               <div className="flex justify-between items-center border-b border-slate-100 pb-3">
                 <span className="text-slate-600">Applications</span>
