@@ -20,7 +20,8 @@ class ConnectionManager:
         self.active_connections.append(websocket)
 
     def disconnect(self, websocket: WebSocket):
-        self.active_connections.remove(websocket)
+        if websocket in self.active_connections:
+            self.active_connections.remove(websocket)
 
     async def send_personal_message(self, message: str, websocket: WebSocket):
         await websocket.send_text(message)
@@ -128,7 +129,7 @@ def start_interview(
     return {"interview_id": interview.id, "status": interview.status}
 
 @router.post("/{interview_id}/resume")
-async def upload_interview_resume(
+def upload_interview_resume(
     interview_id: int,
     file: UploadFile = File(...),
     db: Session = Depends(deps.get_db),
@@ -141,7 +142,7 @@ async def upload_interview_resume(
     if not file.filename.endswith('.pdf'):
         raise HTTPException(status_code=400, detail="Only PDF files are supported")
 
-    content = await file.read()
+    content = file.file.read()  # sync endpoint: runs in a worker thread, not blocking others
     text = ""
     try:
         pdf_reader = PyPDF2.PdfReader(io.BytesIO(content))
@@ -213,7 +214,8 @@ def get_interview_status(
     import datetime
     if interview.status == "IN_PROGRESS" and question_count == 0:
         time_diff = datetime.datetime.utcnow() - interview.created_at
-        if time_diff.total_seconds() > 60:
+        from app.core.config import settings
+        if time_diff.total_seconds() > settings.QUESTION_GENERATION_TIMEOUT_SECONDS:
             interview.status = "FAILED"
             # The student never got this interview, so give the unit back
             usage.refund(db, usage.INTERVIEW, interview.id)
@@ -226,49 +228,11 @@ def get_interview_status(
         "is_mock": interview.application.is_mock
     }
 
-# --- AI Models Lazy Loading ---
-_whisper_model = None
-_kokoro_pipeline = None
+# --- Speech (voice) ---
+# Whisper and Kokoro run in the separate speech_worker container in production
+# (SPEECH_MODE=worker), or inside this process when SPEECH_MODE=local.
+from app.services import speech_client, interview_queue
 
-def get_whisper_model():
-    global _whisper_model
-    if _whisper_model is None:
-        import whisper
-        _whisper_model = whisper.load_model("small")
-    return _whisper_model
-
-def get_kokoro_pipeline():
-    global _kokoro_pipeline
-    if _kokoro_pipeline is None:
-        from kokoro import KPipeline
-        _kokoro_pipeline = KPipeline(lang_code='a')
-    return _kokoro_pipeline
-
-def text_to_base64_audio(text: str) -> str:
-    try:
-        pipeline = get_kokoro_pipeline()
-        generator = pipeline(text, voice='af_heart', speed=1)
-        
-        import soundfile as sf
-        import numpy as np
-        import io
-        
-        audio_data = []
-        for i, (gs, ps, audio) in enumerate(generator):
-            audio_data.append(audio)
-            
-        if not audio_data:
-            return ""
-            
-        combined_audio = np.concatenate(audio_data)
-        wav_io = io.BytesIO()
-        sf.write(wav_io, combined_audio, 24000, format='WAV')
-        wav_io.seek(0)
-        import base64
-        return base64.b64encode(wav_io.read()).decode('utf-8')
-    except Exception as e:
-        print(f"TTS Error: {e}")
-        return ""
 
 @router.get("/ws-check")
 def check_ws():
@@ -278,39 +242,18 @@ def check_ws():
     except ImportError:
         return {"status": "ok", "websockets_installed": False}
 
-_is_preloading = False
 
 @router.get("/preload-models")
-async def preload_models():
-    global _is_preloading
-    if _is_preloading:
-        return {"status": "started"}
-        
-    global _whisper_model, _kokoro_pipeline
-    if _whisper_model is not None and _kokoro_pipeline is not None:
+def preload_models():
+    if speech_client.is_ready():
         return {"status": "ready"}
-        
-    _is_preloading = True
-    import asyncio
-    loop = asyncio.get_running_loop()
-    
-    def _preload():
-        global _is_preloading
-        try:
-            get_whisper_model()
-            get_kokoro_pipeline()
-        finally:
-            _is_preloading = False
-            
-    # Fire and forget in the background
-    loop.run_in_executor(None, _preload)
+    speech_client.start_preload()
     return {"status": "started"}
+
 
 @router.get("/preload-status")
 def get_preload_status():
-    global _whisper_model, _kokoro_pipeline
-    is_ready = _whisper_model is not None and _kokoro_pipeline is not None
-    return {"status": "ready" if is_ready else "loading"}
+    return {"status": "ready" if speech_client.is_ready() else "loading"}
 
 def generate_dynamic_followup_question(
     resume_summary: str, 
@@ -385,93 +328,206 @@ Generate your spoken response:"""
         print(f"Error generating dynamic followup: {e}")
         return planned_question
 
+
+INTRO_RESUME_MOCK = "Hello! I am your AI interviewer for this Resume-Based mock interview. I have reviewed your resume and prepared a customized technical interview. Let's begin when you are ready."
+OUTRO_TEXT = "Thank you for your time and thoughtful responses! That concludes our technical interview. Our AI evaluation engine is now analyzing your results. Have a great day!"
+
+
+def _append_report(db, interview_id: int, key: str, entry: dict):
+    import json
+    interview = db.query(Interview).filter(Interview.id == interview_id).first()
+    if not interview:
+        return None
+    report_data = {}
+    if interview.report_json:
+        try:
+            report_data = json.loads(interview.report_json)
+        except Exception:
+            pass
+    report_data.setdefault(key, []).append(entry)
+    interview.report_json = json.dumps(report_data)
+    db.commit()
+    return interview
+
+
 @router.websocket("/{interview_id}/ws")
 async def websocket_endpoint(websocket: WebSocket, interview_id: int):
-    await manager.connect(websocket)
-    from app.db.session import SessionLocal
+    import asyncio
+    import json
+    import base64
+    import os
+    import time
     from datetime import datetime
-    db = SessionLocal()
+    from app.db.session import SessionLocal
+
+    await manager.connect(websocket)
+    loop = asyncio.get_running_loop()
+
+    def run_db(fn):
+        """Database work runs in a worker thread so a slow database can never
+        freeze the other students' connections handled by this process."""
+        return loop.run_in_executor(None, fn)
+
+    # expire_on_commit=False lets us commit after every step (which hands the
+    # database connection back to the pool) while keeping the loaded objects.
+    db = SessionLocal(expire_on_commit=False)
     current_question_index = -1
-    
+    slot_started_at = None
+    finished = False
+    heartbeat_task = None
+
     try:
-        interview = db.query(Interview).filter(Interview.id == interview_id).first()
+        def _load():
+            iv = db.query(Interview).filter(Interview.id == interview_id).first()
+            if not iv:
+                db.commit()
+                return None, None, None, None, []
+            app_ = db.query(Application).filter(Application.id == iv.application_id).first()
+            job_ = db.query(Job).filter(Job.id == app_.job_id).first() if app_ else None
+            resume_ = db.query(Resume).filter(Resume.id == app_.resume_id).first() if app_ else None
+            qs = db.query(InterviewQuestion).filter(InterviewQuestion.interview_id == interview_id).order_by(InterviewQuestion.id).all()
+            db.commit()  # release the DB connection while the student waits / talks
+            return iv, app_, job_, resume_, qs
+
+        interview, application, job, resume, questions = await run_db(_load)
         if not interview:
             await websocket.send_json({"type": "error", "message": "Interview not found"})
             await websocket.close()
             return
 
-        application = db.query(Application).filter(Application.id == interview.application_id).first()
-        job = db.query(Job).filter(Job.id == application.job_id).first() if application else None
-        resume = db.query(Resume).filter(Resume.id == application.resume_id).first() if application else None
+        if interview.status == "DISQUALIFIED":
+            await websocket.send_json({"type": "error", "message": "Disqualified due to proctoring violation."})
+            await websocket.close()
+            return
 
         job_title = job.title if job else "Software Engineer"
         job_skills = job.skills if job else "Technical Skills"
         resume_text = resume.extracted_text if (resume and resume.extracted_text) else ""
 
-        questions = db.query(InterviewQuestion).filter(InterviewQuestion.interview_id == interview_id).order_by(InterviewQuestion.id).all()
         if not questions:
             await websocket.send_json({"type": "error", "message": "No questions found"})
             await websocket.close()
             return
-            
-        import asyncio
-        loop = asyncio.get_running_loop()
-        
-        async def generate_audio_with_keepalive(text: str):
-            async def _run_blocking():
-                return await loop.run_in_executor(None, text_to_base64_audio, text)
-                
-            task = asyncio.create_task(_run_blocking())
+
+        # A finished interview: show the end screen instead of starting over.
+        if interview.status == "COMPLETED":
+            await websocket.send_json({
+                "type": "ai_speech",
+                "text": OUTRO_TEXT,
+                "audio_b64": "",
+                "state": "CONCLUSION"
+            })
+            while True:
+                await websocket.receive_text()
+
+        # --- Waiting room: wait for a free interview slot ---
+        position = await interview_queue.try_acquire(interview_id)
+        last_sent = 0.0
+        while position > 0:
+            now = time.monotonic()
+            if now - last_sent >= 3:
+                info = await interview_queue.wait_estimate(position)
+                await websocket.send_json({"type": "queue", **info})
+                last_sent = now
+            try:
+                # Keep reading so we notice if the student leaves (pings arrive every 20s)
+                await asyncio.wait_for(websocket.receive_text(), timeout=3)
+            except asyncio.TimeoutError:
+                pass
+            position = await interview_queue.try_acquire(interview_id)
+        slot_started_at = time.time()
+
+        async def _keep_slot():
+            while True:
+                await asyncio.sleep(15)
+                await interview_queue.heartbeat(interview_id)
+
+        heartbeat_task = asyncio.create_task(_keep_slot())
+
+        async def send_status_while(coro, status_text: str):
+            """Await `coro`, sending a status message every 5s so the
+            connection stays alive and the student sees progress."""
+            task = asyncio.ensure_future(coro)
             while not task.done():
                 try:
                     await asyncio.wait_for(asyncio.shield(task), timeout=5.0)
                 except asyncio.TimeoutError:
                     try:
-                        await websocket.send_json({"type": "status", "status": "AI is preparing voice..."})
-                    except:
+                        await websocket.send_json({"type": "status", "status": status_text})
+                    except Exception:
                         pass
             return task.result()
 
-        # Initial connection greeting
-        if job and job.source == "SYSTEM_RESUME_MOCK":
-            intro_text = "Hello! I am your AI interviewer for this Resume-Based mock interview. I have reviewed your resume and prepared a customized technical interview. Let's begin when you are ready."
-        else:
-            intro_text = f"Hello! I am your AI interviewer for the {job_title} position. I have reviewed your resume and prepared a customized technical interview. Let's begin when you are ready."
-        await websocket.send_json({"type": "status", "status": "AI is ready..."})
-        audio_b64 = await generate_audio_with_keepalive(intro_text)
-        await websocket.send_json({
-            "type": "ai_speech",
-            "text": intro_text,
-            "audio_b64": audio_b64,
-            "state": "INTRODUCTION"
-        })
-        
-        import json
-        import base64
-        import tempfile
-        import os
-        
+        async def generate_audio_with_keepalive(text: str):
+            return await send_status_while(speech_client.synthesize(text), "AI is preparing voice...")
+
+        async def send_question(index: int, prefix: str = ""):
+            q_text = questions[index].question_text
+            await websocket.send_json({"type": "status", "status": "AI is speaking..."})
+            spoken = f"{prefix}{q_text}" if prefix else q_text
+            audio_b64 = await generate_audio_with_keepalive(spoken)
+            await websocket.send_json({
+                "type": "ai_speech",
+                "text": spoken,
+                "audio_b64": audio_b64,
+                "state": f"QUESTION_{index + 1}",
+                "question_id": questions[index].id
+            })
+            await interview_queue.save_progress(interview_id, index, questions[index].id)
+
+        # --- Continue where we left off after a dropped connection ---
+        progress = await interview_queue.get_progress(interview_id)
+        resumed = False
+        if progress:
+            idx = progress.get("index", -1)
+            if 0 <= idx < len(questions) and questions[idx].id == progress.get("question_id"):
+                current_question_index = idx
+                await send_question(idx, prefix="Welcome back! Let's continue where we left off. ")
+                resumed = True
+
+        if not resumed:
+            # Initial connection greeting
+            if job and job.source == "SYSTEM_RESUME_MOCK":
+                intro_text = INTRO_RESUME_MOCK
+            else:
+                intro_text = f"Hello! I am your AI interviewer for the {job_title} position. I have reviewed your resume and prepared a customized technical interview. Let's begin when you are ready."
+            await websocket.send_json({"type": "status", "status": "AI is ready..."})
+            audio_b64 = await generate_audio_with_keepalive(intro_text)
+            await websocket.send_json({
+                "type": "ai_speech",
+                "text": intro_text,
+                "audio_b64": audio_b64,
+                "state": "INTRODUCTION"
+            })
+
         while True:
             data_str = await websocket.receive_text()
+            await interview_queue.heartbeat(interview_id)
             data = json.loads(data_str)
             action = data.get("action")
-            
+
             if action == "next_question":
+                if finished:
+                    continue
                 current_question_index += 1
                 if current_question_index < len(questions):
                     q_text = questions[current_question_index].question_text
-                    
+
                     if current_question_index > 0:
                         # Freshly query the database for the previous question to ensure transcript is present
-                        prev_q_num = current_question_index # previous question number (1-based)
-                        prev_q = db.query(InterviewQuestion).filter(
-                            InterviewQuestion.interview_id == interview_id,
-                            InterviewQuestion.question_number == prev_q_num
-                        ).first()
-                        
+                        prev_q_num = current_question_index  # previous question number (1-based)
+                        def _prev():
+                            q = db.query(InterviewQuestion).filter(
+                                InterviewQuestion.interview_id == interview_id,
+                                InterviewQuestion.question_number == prev_q_num
+                            ).first()
+                            db.commit()
+                            return q
+                        prev_q = await run_db(_prev)
+
                         if prev_q and prev_q.answer_transcript and len(prev_q.answer_transcript.strip()) > 3:
                             await websocket.send_json({"type": "status", "status": "AI is analyzing your answer..."})
-                            
+
                             def _get_transition():
                                 return generate_dynamic_followup_question(
                                     resume_summary=resume_text[:1500] if resume_text else "",
@@ -480,89 +536,76 @@ async def websocket_endpoint(websocket: WebSocket, interview_id: int):
                                     previous_answer=prev_q.answer_transcript,
                                     planned_question=q_text
                                 )
-                            
+
                             dynamic_q = await loop.run_in_executor(None, _get_transition)
                             if dynamic_q:
-                                q_text = dynamic_q
-                                questions[current_question_index].question_text = q_text
-                                db.commit()
+                                questions[current_question_index].question_text = dynamic_q
+                                await run_db(db.commit)
 
-                    await websocket.send_json({"type": "status", "status": "AI is speaking..."})
-                    audio_b64 = await generate_audio_with_keepalive(q_text)
-                    await websocket.send_json({
-                        "type": "ai_speech",
-                        "text": q_text,
-                        "audio_b64": audio_b64,
-                        "state": f"QUESTION_{current_question_index + 1}",
-                        "question_id": questions[current_question_index].id
-                    })
+                    await send_question(current_question_index)
                 else:
-                    outro_text = "Thank you for your time and thoughtful responses! That concludes our technical interview. Our AI evaluation engine is now analyzing your results. Have a great day!"
                     await websocket.send_json({"type": "status", "status": "AI is speaking..."})
-                    audio_b64 = await generate_audio_with_keepalive(outro_text)
+                    audio_b64 = await generate_audio_with_keepalive(OUTRO_TEXT)
                     await websocket.send_json({
                         "type": "ai_speech",
-                        "text": outro_text,
+                        "text": OUTRO_TEXT,
                         "audio_b64": audio_b64,
                         "state": "CONCLUSION"
                     })
-                    
+
                     # Mark interview completed and trigger async evaluation
-                    interview.status = "COMPLETED"
-                    db.commit()
-                    try:
-                        from app.worker.tasks import evaluate_interview
-                        evaluate_interview.delay(interview_id)
-                        
-                        # Award 50 points for completing a mock interview
-                        student = interview.application.student
-                        if student:
-                            student.total_points = (student.total_points or 0) + 50
+                    def _complete():
+                        iv = db.query(Interview).filter(Interview.id == interview_id).first()
+                        already = iv.status == "COMPLETED"
+                        iv.status = "COMPLETED"
+                        db.commit()
+                        if already:
+                            return
+                        try:
+                            from app.worker.tasks import evaluate_interview
+                            evaluate_interview.delay(interview_id)
+
+                            # Award 50 points for completing a mock interview
+                            student = iv.application.student
+                            if student:
+                                student.total_points = (student.total_points or 0) + 50
                             db.commit()
-                            
-                    except Exception as e:
-                        print(f"Failed to queue evaluation task: {e}")
-                    
+                        except Exception as e:
+                            db.rollback()
+                            print(f"Failed to queue evaluation task: {e}")
+
+                    await run_db(_complete)
+                    finished = True
+                    await interview_queue.clear_progress(interview_id)
+                    await interview_queue.release(interview_id, slot_started_at)
+
             elif action == "answer":
                 answer_audio_b64 = data.get("audio_b64")
                 question_id = data.get("question_id")
-                
+
                 if answer_audio_b64 and question_id:
                     await websocket.send_json({"type": "status", "status": "AI is transcribing your answer..."})
-                    
+
                     if "," in answer_audio_b64:
                         answer_audio_b64 = answer_audio_b64.split(",")[1]
                     audio_bytes = base64.b64decode(answer_audio_b64)
-                    
-                    def process_audio(b_data):
-                        with tempfile.NamedTemporaryFile(delete=False, suffix=".webm") as tmp:
-                            tmp.write(b_data)
-                            tmp_path = tmp.name
-                        try:
-                            whisper_model = get_whisper_model()
-                            result = whisper_model.transcribe(tmp_path)
-                            return result["text"].strip(), tmp_path
-                        except Exception as e:
-                            return f"[Transcription Failed]: {e}", tmp_path
-                            
-                    transcript, tmp_path = await loop.run_in_executor(None, process_audio, audio_bytes)
-                    
-                    try:
-                        os.remove(tmp_path)
-                    except:
-                        pass
-                        
-                    q_record = db.query(InterviewQuestion).filter(InterviewQuestion.id == question_id).first()
-                    if q_record:
-                        q_record.answer_transcript = transcript
+
+                    transcript = await send_status_while(
+                        speech_client.transcribe(audio_bytes), "AI is transcribing your answer..."
+                    )
+
+                    def _save_answer():
+                        q_record = db.query(InterviewQuestion).filter(InterviewQuestion.id == question_id).first()
+                        if q_record:
+                            q_record.answer_transcript = transcript
                         db.commit()
-                        db.refresh(q_record)
-                        
+                    await run_db(_save_answer)
+
                     await websocket.send_json({
                         "type": "transcript",
                         "text": transcript
                     })
-                    
+
             elif action == "snapshot":
                 image_b64 = data.get("image_b64")
                 if image_b64:
@@ -572,89 +615,79 @@ async def websocket_endpoint(websocket: WebSocket, interview_id: int):
                         image_bytes = base64.b64decode(image_b64)
                         uploads_dir = os.path.join(os.getcwd(), "uploads", "snapshots")
                         os.makedirs(uploads_dir, exist_ok=True)
-                        import time
                         filename = f"interview_{interview_id}_{int(time.time())}.jpg"
                         filepath = os.path.join(uploads_dir, filename)
-                        with open(filepath, "wb") as f:
-                            f.write(image_bytes)
-                            
+
+                        def _write():
+                            with open(filepath, "wb") as f:
+                                f.write(image_bytes)
+                        await loop.run_in_executor(None, _write)
+
                         # Save path to interview.report_json
-                        interview = db.query(Interview).filter(Interview.id == interview_id).first()
-                        if interview:
-                            report_data = {}
-                            if interview.report_json:
-                                try:
-                                    report_data = json.loads(interview.report_json)
-                                except:
-                                    pass
-                            if "snapshots" not in report_data:
-                                report_data["snapshots"] = []
-                            report_data["snapshots"].append({
-                                "url": f"/uploads/snapshots/{filename}",
-                                "timestamp": datetime.utcnow().isoformat()
-                            })
-                            interview.report_json = json.dumps(report_data)
-                            db.commit()
+                        entry = {
+                            "url": f"/uploads/snapshots/{filename}",
+                            "timestamp": datetime.utcnow().isoformat()
+                        }
+                        await run_db(lambda: _append_report(db, interview_id, "snapshots", entry))
                     except Exception as e:
+                        await run_db(db.rollback)
                         print(f"Failed to save snapshot: {e}")
-                        
+
             elif action == "tab_warning":
                 warning_count = data.get("warning_count", 1)
-                interview = db.query(Interview).filter(Interview.id == interview_id).first()
-                if interview:
-                    report_data = {}
-                    if interview.report_json:
-                        try:
-                            report_data = json.loads(interview.report_json)
-                        except:
-                            pass
-                    if "proctoring_logs" not in report_data:
-                        report_data["proctoring_logs"] = []
-                    report_data["proctoring_logs"].append({
-                        "type": "TAB_SWITCH_WARNING",
-                        "count": warning_count,
-                        "timestamp": datetime.utcnow().isoformat()
-                    })
-                    interview.report_json = json.dumps(report_data)
-                    db.commit()
-                        
+                entry = {
+                    "type": "TAB_SWITCH_WARNING",
+                    "count": warning_count,
+                    "timestamp": datetime.utcnow().isoformat()
+                }
+                await run_db(lambda: _append_report(db, interview_id, "proctoring_logs", entry))
+
             elif action == "disqualify":
-                interview = db.query(Interview).filter(Interview.id == interview_id).first()
-                if interview:
-                    interview.status = "DISQUALIFIED"
-                    interview.overall_score = 0.0
-                    report_data = {}
-                    if interview.report_json:
-                        try:
-                            report_data = json.loads(interview.report_json)
-                        except:
-                            pass
-                    if "proctoring_logs" not in report_data:
-                        report_data["proctoring_logs"] = []
-                    report_data["proctoring_logs"].append({
-                        "type": "DISQUALIFIED",
-                        "reason": "Exceeded maximum allowed tab-switching warnings",
-                        "timestamp": datetime.utcnow().isoformat()
-                    })
-                    interview.report_json = json.dumps(report_data)
-                    db.commit()
-                    
-                if application:
-                    application.status = ApplicationStatus.REJECTED
-                    db.commit()
-                    
+                def _disqualify():
+                    iv = db.query(Interview).filter(Interview.id == interview_id).first()
+                    if iv:
+                        iv.status = "DISQUALIFIED"
+                        iv.overall_score = 0.0
+                        db.commit()
+                        _append_report(db, interview_id, "proctoring_logs", {
+                            "type": "DISQUALIFIED",
+                            "reason": "Exceeded maximum allowed tab-switching warnings",
+                            "timestamp": datetime.utcnow().isoformat()
+                        })
+                    if application:
+                        db.query(Application).filter(Application.id == application.id).update(
+                            {Application.status: ApplicationStatus.REJECTED}, synchronize_session=False)
+                        db.commit()
+                await run_db(_disqualify)
+
+                await interview_queue.clear_progress(interview_id)
+                await interview_queue.release(interview_id)
                 await websocket.send_json({"type": "error", "message": "Disqualified due to proctoring violation."})
                 await websocket.close()
                 break
-                    
+
+            # "ping" and anything unknown: nothing to do
+
     except WebSocketDisconnect:
-        manager.disconnect(websocket)
+        pass
     except Exception as e:
         print(f"WS Error: {e}")
         try:
-            await websocket.send_json({"type": "error", "message": str(e)})
-        except:
+            await run_db(db.rollback)
+        except Exception:
             pass
-        manager.disconnect(websocket)
+        try:
+            await websocket.send_json({"type": "error", "message": str(e)})
+        except Exception:
+            pass
     finally:
-        db.close()
+        manager.disconnect(websocket)
+        if heartbeat_task:
+            heartbeat_task.cancel()
+        # If the connection dropped mid-interview we keep the slot for a short
+        # grace period (it simply stops being refreshed) so the student can
+        # reconnect straight back in. It is freed automatically after that.
+        try:
+            await run_db(db.close)
+        except Exception:
+            db.close()

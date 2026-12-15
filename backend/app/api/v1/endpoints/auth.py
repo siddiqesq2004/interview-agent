@@ -69,7 +69,7 @@ def login_access_token(
     return {"access_token": access_token, "token_type": "bearer"}
 
 @router.post("/me/profile-picture")
-async def upload_profile_picture(
+def upload_profile_picture(
     file: UploadFile = File(...),
     db: Session = Depends(deps.get_db),
     current_user: User = Depends(deps.get_current_user)
@@ -87,7 +87,7 @@ async def upload_profile_picture(
     unique_filename = f"user_{current_user.id}_{int(time.time())}_{safe_filename}"
     filepath = os.path.join(uploads_dir, unique_filename)
     
-    content = await file.read()
+    content = file.file.read()
     with open(filepath, "wb") as f:
         f.write(content)
         

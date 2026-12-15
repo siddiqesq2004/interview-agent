@@ -60,6 +60,20 @@ def get_daily_prep_plan(
     latest_interview = db.query(Interview).join(Application).filter(Application.student_id == student.id).order_by(Interview.created_at.desc()).first()
     interview_score = latest_interview.overall_score if latest_interview else "No previous interviews."
     interview_report = latest_interview.report_json if latest_interview else ""
+    student_id = student.id
+    # End the database transaction before the (slow) AI call, so this request
+    # doesn't hold a database connection while it waits for Claude.
+    db.commit()
+
+    # If generating failed a few minutes ago (e.g. AI busy), don't call Claude on
+    # every dashboard refresh: show the general plan for a while instead.
+    fail_key = f"dailyplan:fail:{student_id}:{target_date.isoformat()}"
+    try:
+        import redis
+        _r = redis.Redis.from_url(settings.REDIS_URL, socket_timeout=2)
+        recently_failed = _r.get(fail_key) is not None
+    except Exception:
+        _r, recently_failed = None, False
     
     prompt = f"""
     You are an AI interview coach. Based on the student's data, generate a short, actionable daily practice plan for them.
@@ -77,6 +91,8 @@ def get_daily_prep_plan(
     """
     
     try:
+        if recently_failed:
+            raise Exception("recent generation failed, using the general plan for now")
         api_key = settings.CLAUDE_API_KEY
         if not api_key:
             raise Exception("CLAUDE_API_KEY missing")
@@ -117,7 +133,7 @@ def get_daily_prep_plan(
         
         # Save to DB
         new_plan = DailyPlan(
-            student_id=student.id,
+            student_id=student_id,
             plan_date=target_date,
             plan_json=json.dumps(parsed_plan)
         )
@@ -126,7 +142,14 @@ def get_daily_prep_plan(
         
         return parsed_plan
     except Exception as e:
-        print(f"Error generating daily plan: {e}")
+        db.rollback()
+        if not recently_failed:
+            print(f"Error generating daily plan: {e}")
+            if _r is not None:
+                try:
+                    _r.set(fail_key, "1", ex=900)
+                except Exception:
+                    pass
         return {
             "focus_area": "General Interview Prep", 
             "reason": "Consistent practice makes perfect.", 

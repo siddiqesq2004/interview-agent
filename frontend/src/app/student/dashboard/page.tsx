@@ -338,9 +338,10 @@ export default function StudentDashboard() {
     fetchDashboardData();
     fetchUsage();
     const interval = setInterval(() => {
+      if (document.hidden) return; // don't refresh tabs nobody is looking at
       fetchDashboardData();
       fetchUsage();
-    }, 15000); // 15s background auto-refresh
+    }, 60000); // 60s background auto-refresh (light on the server with many students)
     return () => clearInterval(interval);
   }, [router]);
 
@@ -379,13 +380,16 @@ export default function StudentDashboard() {
         }
       }, 2000);
 
-      // Timeout after 45 seconds to prevent infinite spinning
+      // Stop spinning after 3 minutes. The analysis keeps running on the server
+      // (it can take longer when many students upload at once) and the score
+      // appears on the next dashboard refresh, so the student must not re-upload
+      // (that would use another of their monthly analyses).
       const timeoutId = setTimeout(() => {
-        setErrorMessage("AI processing timed out. Please try uploading again or check if the backend worker is running.");
+        setErrorMessage("Your resume is still being analyzed because many students are uploading right now. Your score will appear on this page in a few minutes. There is no need to upload it again.");
         setUploadStatus("error");
         clearInterval(pollingInterval);
         clearInterval(progressInterval);
-      }, 45000);
+      }, 180000);
 
       return () => {
         clearInterval(pollingInterval);

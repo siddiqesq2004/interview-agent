@@ -70,12 +70,10 @@ jobs:
             git reset -q --hard FETCH_HEAD
             echo "Checked out $(git rev-parse --short HEAD)"
 
-            # 5. Rebuild and restart. Database and Redis data live in Docker volumes and are kept.
-            if docker compose version >/dev/null 2>&1; then DC="docker compose"; else DC="docker-compose"; fi
-            $DC up -d --build --remove-orphans
-            docker image prune -f >/dev/null
-
-            $DC ps
+            # 5. Rebuild and restart with zero downtime: the two API and website
+            #    copies are updated one at a time, each only after the other is
+            #    healthy. Database and Redis data live in Docker volumes and are kept.
+            bash scripts/deploy.sh
 
       - name: Check the live site responds
         run: |

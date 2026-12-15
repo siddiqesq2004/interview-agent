@@ -1,0 +1,30 @@
+# Load-test overrides: run the full site locally with a fake speech worker.
+#   docker compose -f docker-compose.yml -f loadtest/docker-compose.loadtest.yml up -d --build
+x-lite: &lite
+  build:
+    context: ./backend
+    dockerfile: ../loadtest/Dockerfile.backend-lite
+  image: interview-agent-backend-lite:latest
+
+services:
+  backend:
+    <<: *lite
+  backend2:
+    <<: *lite
+  celery_worker:
+    <<: *lite
+  speech_worker:
+    <<: *lite
+    working_dir: /app
+    command: celery -A fake_speech_worker worker -Q speech --loglevel=info --pool=threads --concurrency=${SPEECH_CONCURRENCY:-3} --prefetch-multiplier=1 -n speech@%h
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@pgbouncer:5432/ai_recruitment
+      REDIS_URL: redis://redis:6379/0
+      JWT_SECRET: supersecretkey
+      SPEECH_MODE: worker
+      SPEECH_WORKER: "1"
+      PYTHONPATH: /app:/loadtest
+      FAKE_STT_SECONDS: ${FAKE_STT_SECONDS:-6}
+      FAKE_TTS_SECONDS: ${FAKE_TTS_SECONDS:-1.5}
+    volumes:
+      - ./loadtest:/loadtest:ro

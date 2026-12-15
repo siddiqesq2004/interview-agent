@@ -1,16 +1,115 @@
-version: '3.8'
 name: interview-agent
+
+# Settings shared by every Python container (API, workers).
+x-backend-env: &backend-env
+  # All database traffic goes through PgBouncer, which lets thousands of
+  # requests share a small number of real Postgres connections.
+  DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@pgbouncer:5432/${POSTGRES_DB:-ai_recruitment}
+  REDIS_URL: redis://redis:6379/0
+  JWT_SECRET: ${JWT_SECRET:-supersecretkey}
+  CLAUDE_API_KEY: ${CLAUDE_API_KEY}
+  RAPIDAPI_KEY: ${RAPIDAPI_KEY}
+  SMTP_HOST: ${SMTP_HOST}
+  SMTP_PORT: ${SMTP_PORT:-465}
+  SMTP_USER: ${SMTP_USER}
+  SMTP_PASSWORD: ${SMTP_PASSWORD}
+  FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3000}
+  SPEECH_MODE: worker
+  MAX_ACTIVE_INTERVIEWS: ${MAX_ACTIVE_INTERVIEWS:-12}
+
+x-backend-build: &backend-build
+  context: ./backend
+  dockerfile: Dockerfile
+
+# Two identical API containers. During a deploy they are restarted one at a
+# time, so one is always serving students.
+x-backend-api: &backend-api
+  build: *backend-build
+  image: interview-agent-backend:latest
+  restart: always
+  command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers ${API_WORKERS:-4} --timeout-graceful-shutdown 20
+  environment: *backend-env
+  volumes:
+    - ./uploads:/app/uploads
+  depends_on:
+    - pgbouncer
+    - redis
+  healthcheck:
+    test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=4)"]
+    interval: 10s
+    timeout: 5s
+    retries: 3
+    start_period: 30s
+  stop_grace_period: 30s
+  networks:
+    - ai_network
+
+x-frontend: &frontend
+  build:
+    context: ./frontend
+    dockerfile: Dockerfile
+  image: interview-agent-frontend:latest
+  restart: always
+  environment:
+    - NEXT_PUBLIC_API_URL=http://localhost:8000
+  healthcheck:
+    test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/"]
+    interval: 10s
+    timeout: 5s
+    retries: 3
+    start_period: 20s
+  networks:
+    - ai_network
+
 services:
   db:
     image: postgres:15
     container_name: postgres_db
     restart: always
+    command: postgres -c max_connections=200 -c shared_buffers=512MB -c effective_cache_size=2GB -c work_mem=8MB
+    shm_size: 256mb
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
       POSTGRES_DB: ${POSTGRES_DB:-ai_recruitment}
     volumes:
       - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - ai_network
+
+  # Connection pooler in front of Postgres (free, tiny: ~10 MB RAM).
+  pgbouncer:
+    image: edoburu/pgbouncer:v1.24.1-p1
+    container_name: pgbouncer
+    restart: always
+    environment:
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_USER: ${POSTGRES_USER:-postgres}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      DB_NAME: ${POSTGRES_DB:-ai_recruitment}
+      AUTH_TYPE: scram-sha-256
+      POOL_MODE: transaction
+      MAX_CLIENT_CONN: "2000"
+      DEFAULT_POOL_SIZE: "60"
+      MIN_POOL_SIZE: "10"
+      RESERVE_POOL_SIZE: "20"
+      MAX_DB_CONNECTIONS: "150"
+      SERVER_RESET_QUERY: DISCARD ALL
+      IGNORE_STARTUP_PARAMETERS: extra_float_digits,options
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -p 5432 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
     networks:
       - ai_network
 
@@ -20,78 +119,85 @@ services:
     restart: always
     volumes:
       - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
     networks:
       - ai_network
 
   backend:
-    build: 
-      context: ./backend
-      dockerfile: Dockerfile
+    <<: *backend-api
     container_name: fastapi_backend
+
+  backend2:
+    <<: *backend-api
+    container_name: fastapi_backend_2
+
+  # AI work that waits on the Claude API (question generation, resume scoring,
+  # evaluation, emails). Mostly waiting on the network, so more processes help.
+  celery_worker:
+    build: *backend-build
+    image: interview-agent-backend:latest
+    container_name: celery_worker
     restart: always
-    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 4
-    environment:
-      - DATABASE_URL=postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@db:5432/${POSTGRES_DB:-ai_recruitment}
-      - REDIS_URL=redis://redis:6379/0
-      - JWT_SECRET=${JWT_SECRET:-supersecretkey}
-      - CLAUDE_API_KEY=${CLAUDE_API_KEY}
-      - RAPIDAPI_KEY=${RAPIDAPI_KEY}
-      - SMTP_HOST=${SMTP_HOST}
-      - SMTP_PORT=${SMTP_PORT:-465}
-      - SMTP_USER=${SMTP_USER}
-      - SMTP_PASSWORD=${SMTP_PASSWORD}
-      - FRONTEND_URL=${FRONTEND_URL:-http://localhost:3000}
+    command: celery -A app.worker.celery_app worker -B -Q celery,main-queue,ai-queue --loglevel=info --concurrency=${CELERY_CONCURRENCY:-12}
+    environment: *backend-env
     volumes:
       - ./uploads:/app/uploads
     depends_on:
-      - db
+      - pgbouncer
       - redis
+    stop_grace_period: 60s
     networks:
       - ai_network
 
-  celery_worker:
-    build:
-      context: ./backend
-      dockerfile: Dockerfile
-    container_name: celery_worker
+  # Voice to text (Whisper) and text to voice (Kokoro), in its own container so
+  # interviews never slow down the rest of the site. SPEECH_CONCURRENCY processes
+  # each use SPEECH_TORCH_THREADS CPU cores.
+  speech_worker:
+    build: *backend-build
+    image: interview-agent-backend:latest
+    container_name: speech_worker
     restart: always
-    command: celery -A app.worker.celery_app worker -B -Q celery,main-queue,ai-queue --loglevel=info --concurrency=4
+    command: celery -A app.worker.celery_app worker -Q speech --loglevel=info --concurrency=${SPEECH_CONCURRENCY:-3} --prefetch-multiplier=1 -n speech@%h
     environment:
-      - DATABASE_URL=postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@db:5432/${POSTGRES_DB:-ai_recruitment}
-      - REDIS_URL=redis://redis:6379/0
-      - JWT_SECRET=${JWT_SECRET:-supersecretkey}
-      - CLAUDE_API_KEY=${CLAUDE_API_KEY}
-      - RAPIDAPI_KEY=${RAPIDAPI_KEY}
-      - SMTP_HOST=${SMTP_HOST}
-      - SMTP_PORT=${SMTP_PORT:-465}
-      - SMTP_USER=${SMTP_USER}
-      - SMTP_PASSWORD=${SMTP_PASSWORD}
-      - FRONTEND_URL=${FRONTEND_URL:-http://localhost:3000}
+      <<: *backend-env
+      SPEECH_WORKER: "1"
+      SPEECH_CONCURRENCY: ${SPEECH_CONCURRENCY:-3}
+      SPEECH_TORCH_THREADS: ${SPEECH_TORCH_THREADS:-2}
+      OMP_NUM_THREADS: ${SPEECH_TORCH_THREADS:-2}
+    volumes:
+      # Keep downloaded speech models between deploys (no re-download each time)
+      - model_cache:/root/.cache
     depends_on:
-      - db
       - redis
+    stop_grace_period: 90s
+    # When the CPU is fully busy, the website and API get priority over voice work.
+    cpu_shares: 256
     networks:
       - ai_network
 
   frontend:
-    build:
-      context: ./frontend
-      dockerfile: Dockerfile
+    <<: *frontend
     container_name: nextjs_frontend
-    restart: always
-    environment:
-      - NEXT_PUBLIC_API_URL=http://localhost:8000
-    networks:
-      - ai_network
+
+  frontend2:
+    <<: *frontend
+    container_name: nextjs_frontend_2
 
   nginx:
-    image: nginx:alpine
+    image: nginx:1.27-alpine
     container_name: nginx_proxy
     restart: always
+    command: ["nginx", "-c", "/etc/nginx/site/nginx.conf", "-g", "daemon off;"]
     ports:
       - "9005:80"
     volumes:
-      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      # The whole folder is mounted (not single files) so a deploy can update
+      # the config and reload nginx without restarting it.
+      - ./nginx:/etc/nginx/site:ro
     depends_on:
       - frontend
       - backend
@@ -101,6 +207,7 @@ services:
 volumes:
   postgres_data:
   redis_data:
+  model_cache:
 
 networks:
   ai_network:
