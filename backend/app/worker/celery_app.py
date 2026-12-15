@@ -6,18 +6,24 @@ celery_app = Celery(
     "worker",
     broker=settings.REDIS_URL,
     backend=settings.REDIS_URL,
-    include=['app.worker.tasks', 'app.worker.email_tasks']
+    include=['app.worker.tasks', 'app.worker.email_tasks', 'app.worker.speech_tasks']
 )
 
 celery_app.conf.task_routes = {
     "app.worker.tasks.test_celery": "main-queue",
     "app.worker.tasks.analyze_resume": "ai-queue",
     "app.worker.tasks.transcribe_audio": "ai-queue",
-    "app.worker.tasks.evaluate_interview": "ai-queue"
+    "app.worker.tasks.evaluate_interview": "ai-queue",
+    # Voice work runs only in the separate speech_worker container
+    "app.worker.speech_tasks.*": {"queue": "speech"},
 }
 
 # Essential for scale: prevent workers from hoarding tasks
 celery_app.conf.worker_prefetch_multiplier = 1
+# Results are read once by the API right away; don't keep audio in Redis for a day.
+celery_app.conf.result_expires = 3600
+# If Redis restarts, keep trying instead of crashing the worker.
+celery_app.conf.broker_connection_retry_on_startup = True
 
 from celery.schedules import crontab
 

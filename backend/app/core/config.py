@@ -45,6 +45,35 @@ class Settings(BaseSettings):
     INTERVIEW_WEEKLY_LIMIT: int = 2
     RESUME_ANALYSIS_MONTHLY_LIMIT: int = 4
 
+    # --- Scaling ---
+    # Database connections kept open by EACH backend/worker process (PgBouncer
+    # multiplexes them onto a small number of real Postgres connections).
+    # (pool size + overflow) matches THREADPOOL_SIZE so a request never fails
+    # waiting for a connection inside the process; PgBouncer queues the rest.
+    DB_POOL_SIZE: int = 20
+    DB_MAX_OVERFLOW: int = 40
+    # Max simultaneous requests a backend process works on at once.
+    THREADPOOL_SIZE: int = 60
+
+    # Speech (voice to text, text to voice).
+    #   "local":  run Whisper/Kokoro inside the API process (old behaviour, used
+    #             when the speech_worker container is not running, e.g. on a laptop)
+    #   "worker": send the work to the separate speech_worker container
+    SPEECH_MODE: str = "local"
+    SPEECH_TRANSCRIBE_TIMEOUT_SECONDS: int = 240
+    SPEECH_TTS_TIMEOUT_SECONDS: int = 120
+    # CPU threads each speech process may use.
+    SPEECH_TORCH_THREADS: int = 2
+
+    # Interview waiting room: how many live voice interviews run at the same time.
+    # Everyone else waits in line and starts automatically when a slot opens.
+    MAX_ACTIVE_INTERVIEWS: int = 12
+    # Starting guess for the wait-time estimate (it learns from real interviews).
+    AVG_INTERVIEW_MINUTES: int = 15
+
+    # How long the prep page waits for AI questions before marking the interview failed.
+    QUESTION_GENERATION_TIMEOUT_SECONDS: int = 180
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_ignore_empty=True,

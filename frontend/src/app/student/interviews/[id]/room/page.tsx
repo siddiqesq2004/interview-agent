@@ -2,8 +2,21 @@
 
 import { useEffect, useRef, useState, useCallback } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { Mic, Square, Play, Sparkles, AlertCircle, VideoOff, Loader2 } from "lucide-react";
+import { Mic, Square, Play, Sparkles, AlertCircle, VideoOff, Loader2, Users, Clock, WifiOff } from "lucide-react";
 import { createPortal } from "react-dom";
+
+type QueueInfo = {
+  position: number;
+  eta_minutes: number;
+  active: number;
+  waiting: number;
+  capacity: number;
+};
+
+// States in which the student is not yet (or no longer) in the live interview:
+// no proctoring warnings and no snapshots.
+const NOT_LIVE_STATES = ["CONCLUSION", "DISCONNECTED", "CONNECTING", "ERROR", "QUEUED", "RECONNECTING"];
+const MAX_RECONNECT_ATTEMPTS = 8;
 
 export default function InterviewRoomPage() {
   const params = useParams();
@@ -25,6 +38,9 @@ export default function InterviewRoomPage() {
   const [currentQuestionId, setCurrentQuestionId] = useState<number | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   
+  const [queueInfo, setQueueInfo] = useState<QueueInfo | null>(null);
+  const [reconnectAttempt, setReconnectAttempt] = useState(0);
+
   // Proctoring States
   const [warnings, setWarnings] = useState(0);
   const [isDisqualified, setIsDisqualified] = useState(false);
@@ -32,78 +48,139 @@ export default function InterviewRoomPage() {
   useEffect(() => {
     setMounted(true);
   }, []);
+
+  const aiStateRef = useRef(aiState);
+  useEffect(() => {
+    aiStateRef.current = aiState;
+  }, [aiState]);
   
-  // Connect to WebSocket
+  // Connect to WebSocket. If the connection drops (weak Wi-Fi, server update)
+  // we reconnect automatically and the interview continues where it left off.
   useEffect(() => {
     const token = localStorage.getItem("token");
-    if (!token || !interviewId) return;
+    if (!token || !interviewId || isDisqualified) return;
 
     const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
     const host = window.location.host;
     const wsUrl = `${protocol}//${host}/api/v1/interviews/${interviewId}/ws`;
-    
-    const ws = new WebSocket(wsUrl);
-    wsRef.current = ws;
 
-    ws.onopen = () => {
-      setAiState("CONNECTED");
-      setErrorMessage(null);
-    };
+    let stopped = false;      // we closed it on purpose (leaving the page)
+    let serverEnded = false;  // the server ended it (error / disqualified)
+    let attempt = 0;
+    let retryTimer: ReturnType<typeof setTimeout> | undefined;
 
-    ws.onmessage = (event) => {
-      try {
-        const data = JSON.parse(event.data);
-        
-        if (data.type === "error") {
-          setErrorMessage(data.message);
-          setAiState("ERROR");
-        } else if (data.type === "status") {
-          setAiState(data.status);
-        } else if (data.type === "ai_speech") {
-          setAiText(data.text);
-          if (data.state) setAiState(data.state);
-          if (data.question_id) setCurrentQuestionId(data.question_id);
-          // Reset submitted state when new question arrives
-          setIsSubmitted(false);
-          
-          if (data.audio_b64) {
-            setIsAiSpeaking(true);
-            const audioSrc = `data:audio/wav;base64,${data.audio_b64}`;
-            if (audioRef.current) {
-              audioRef.current.src = audioSrc;
-              audioRef.current.play().catch(e => console.error("Audio play failed", e));
+    const connect = () => {
+      const ws = new WebSocket(wsUrl);
+      wsRef.current = ws;
+
+      ws.onopen = () => {
+        attempt = 0;
+        setReconnectAttempt(0);
+        setAiState(prev => (prev === "CONCLUSION" ? prev : "CONNECTED"));
+        setErrorMessage(null);
+      };
+
+      ws.onmessage = (event) => {
+        try {
+          const data = JSON.parse(event.data);
+
+          if (data.type === "queue") {
+            setQueueInfo(data);
+            setAiState("QUEUED");
+            return;
+          }
+          setQueueInfo(null);
+
+          if (data.type === "error") {
+            const message: string = data.message || "";
+            // Final answers from the server. Anything else is a temporary
+            // problem: we reconnect and the interview continues.
+            const isFinal = /disqualified|not found|no questions/i.test(message);
+            if (!isFinal) {
+              console.warn("Temporary interview server error, reconnecting:", message);
+              return;
+            }
+            serverEnded = true;
+            setErrorMessage(message);
+            setAiState("ERROR");
+          } else if (data.type === "status") {
+            setAiState(data.status);
+          } else if (data.type === "ai_speech") {
+            setAiText(data.text);
+            if (data.state) setAiState(data.state);
+            if (data.question_id) setCurrentQuestionId(data.question_id);
+            // Reset submitted state when new question arrives
+            setIsSubmitted(false);
+
+            if (data.audio_b64) {
+              setIsAiSpeaking(true);
+              const audioSrc = `data:audio/wav;base64,${data.audio_b64}`;
+              if (audioRef.current) {
+                audioRef.current.src = audioSrc;
+                audioRef.current.play().catch(e => console.error("Audio play failed", e));
+              }
+            }
+          } else if (data.type === "transcript") {
+            // Auto-proceed to next question
+            if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
+              wsRef.current.send(JSON.stringify({ action: "next_question" }));
             }
           }
-        } else if (data.type === "transcript") {
-          // Auto-proceed to next question
-          if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
-            wsRef.current.send(JSON.stringify({ action: "next_question" }));
-          }
+        } catch (err) {
+          console.error("Failed to parse WS message", err);
         }
-      } catch (err) {
-        console.error("Failed to parse WS message", err);
-      }
+      };
+
+      ws.onerror = (error) => {
+        console.error("WebSocket error", error);
+      };
+
+      ws.onclose = () => {
+        if (wsRef.current === ws) wsRef.current = null;
+        if (stopped) return;
+
+        // An answer being recorded can't be sent on a dead connection; the
+        // question is asked again after reconnecting.
+        if (mediaRecorderRef.current && mediaRecorderRef.current.state === "recording") {
+          mediaRecorderRef.current.onstop = null;
+          mediaRecorderRef.current.stop();
+          setIsRecording(false);
+        }
+        setIsSubmitted(false);
+
+        if (serverEnded) {
+          setAiState(prev => (prev === "ERROR" ? "ERROR" : "DISCONNECTED"));
+          return;
+        }
+        if (aiStateRef.current === "CONCLUSION") return; // finished: keep the results button
+
+        attempt += 1;
+        if (attempt > MAX_RECONNECT_ATTEMPTS) {
+          setAiState("DISCONNECTED");
+          return;
+        }
+        setReconnectAttempt(attempt);
+        setAiState("RECONNECTING");
+        const delay = Math.min(1000 * 2 ** (attempt - 1), 10000);
+        retryTimer = setTimeout(connect, delay);
+      };
     };
 
-    ws.onerror = (error) => {
-      console.error("WebSocket error", error);
-      setAiState(prev => prev === "ERROR" ? "ERROR" : "ERROR_WS");
-    };
+    connect();
 
-    ws.onclose = () => {
-      setAiState(prev => prev === "ERROR" ? "ERROR" : "DISCONNECTED");
-    };
-
-    // Keep connection alive against Nginx 60s timeout
+    // Keep connection alive against proxy idle timeouts
     const pingInterval = setInterval(() => {
-      if (ws.readyState === WebSocket.OPEN) {
+      const ws = wsRef.current;
+      if (ws && ws.readyState === WebSocket.OPEN) {
         ws.send(JSON.stringify({ action: "ping" }));
       }
     }, 20000); // Send ping every 20 seconds
 
     return () => {
+      stopped = true;
+      if (retryTimer) clearTimeout(retryTimer);
       clearInterval(pingInterval);
-      ws.close();
+      wsRef.current?.close();
     };
   }, [interviewId, isDisqualified]);
 
@@ -141,7 +218,7 @@ export default function InterviewRoomPage() {
   // Proctoring: Tab Switching Detection
   useEffect(() => {
     const handleVisibilityChange = () => {
-      if (document.hidden && !isDisqualified && aiState !== "CONCLUSION" && aiState !== "DISCONNECTED" && aiState !== "CONNECTING") {
+      if (document.hidden && !isDisqualified && !NOT_LIVE_STATES.includes(aiState)) {
         setWarnings(prev => {
           const newWarnings = prev + 1;
           if (newWarnings >= 2) {
@@ -164,10 +241,6 @@ export default function InterviewRoomPage() {
     return () => document.removeEventListener("visibilitychange", handleVisibilityChange);
   }, [isDisqualified, aiState]);
 
-  const aiStateRef = useRef(aiState);
-  useEffect(() => {
-    aiStateRef.current = aiState;
-  }, [aiState]);
 
   // Proctoring: Random Snapshots
   useEffect(() => {
@@ -177,8 +250,13 @@ export default function InterviewRoomPage() {
     
     const takeSnapshot = () => {
       const currentAiState = aiStateRef.current;
-      if (currentAiState === "CONCLUSION" || currentAiState === "DISCONNECTED" || currentAiState === "CONNECTING" || currentAiState === "ERROR") {
+      if (currentAiState === "CONCLUSION" || currentAiState === "DISCONNECTED" || currentAiState === "ERROR") {
         return; // stop taking snapshots
+      }
+      const notLiveYet = currentAiState === "CONNECTING" || currentAiState === "QUEUED" || currentAiState === "RECONNECTING";
+      if (notLiveYet) {
+        timerId = setTimeout(takeSnapshot, 5000); // try again once the interview is live
+        return;
       }
 
       if (videoRef.current && wsRef.current?.readyState === WebSocket.OPEN) {
@@ -308,6 +386,26 @@ export default function InterviewRoomPage() {
 
   // Determine what to show in the control area (bottom-right overlay)
   const renderControls = () => {
+    if (aiState === "QUEUED") {
+      return (
+        <div className="flex items-center space-x-3 text-amber-300">
+          <Loader2 className="w-5 h-5 animate-spin" />
+          <span className="font-medium text-sm">Waiting for a free interview slot. Please stay in the call.</span>
+        </div>
+      );
+    }
+
+    if (aiState === "RECONNECTING") {
+      return (
+        <div className="flex items-center space-x-3 text-amber-300">
+          <WifiOff className="w-5 h-5" />
+          <span className="font-medium text-sm">
+            Connection lost. Reconnecting{reconnectAttempt > 1 ? ` (try ${reconnectAttempt} of ${MAX_RECONNECT_ATTEMPTS})` : ""}... Your progress is saved.
+          </span>
+        </div>
+      );
+    }
+
     if (aiState === "INTRODUCTION") {
       return (
         <button
@@ -403,7 +501,7 @@ export default function InterviewRoomPage() {
           <div className="text-red-400 bg-red-900/20 p-4 rounded-xl border border-red-500/30 flex flex-col items-center">
             <AlertCircle className="w-8 h-8 text-red-400 mb-2" />
             <p className="font-bold mb-1">Connection Lost</p>
-            <p className="text-sm">Your internet connection dropped or the server timed out. Please refresh to continue.</p>
+            <p className="text-sm">We could not reconnect. Please check your internet and reload. Your interview will continue where you left off.</p>
             <button
               onClick={() => window.location.reload()}
               className="mt-4 w-full bg-slate-800 hover:bg-slate-700 text-white font-bold py-2 px-4 rounded-lg text-sm"
@@ -446,9 +544,10 @@ export default function InterviewRoomPage() {
             aiState === "INTRODUCTION" ? "bg-blue-500/20 text-blue-400" :
             aiState === "CONCLUSION" ? "bg-purple-500/20 text-purple-400" :
             aiState === "ERROR" ? "bg-red-500/20 text-red-400" :
+            aiState === "QUEUED" || aiState === "RECONNECTING" ? "bg-amber-500/20 text-amber-300" :
             "bg-slate-700 text-slate-300"
           }`}>
-            {aiState.replace("_", " ")}
+            {aiState === "QUEUED" ? "IN LINE" : aiState.replace("_", " ")}
           </span>
         </div>
       </header>
@@ -481,6 +580,40 @@ export default function InterviewRoomPage() {
             </div>
           )}
         </div>
+
+        {/* Waiting room: all interview slots are busy */}
+        {aiState === "QUEUED" && queueInfo && (
+          <div className="absolute inset-0 z-20 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm">
+            <div className="max-w-lg w-full bg-slate-900/95 border border-slate-700 rounded-3xl p-8 text-center shadow-2xl">
+              <div className="mx-auto mb-5 w-16 h-16 rounded-full bg-amber-500/15 flex items-center justify-center">
+                <Users className="w-8 h-8 text-amber-400" />
+              </div>
+              <h2 className="text-2xl font-bold text-white mb-2">Our interview servers are busy right now</h2>
+              <p className="text-slate-300 leading-relaxed mb-6">
+                Many students are taking their interviews at the moment. You are in the waiting line, and your
+                interview will start automatically as soon as a slot opens.
+              </p>
+              <div className="grid grid-cols-2 gap-4 mb-6">
+                <div className="bg-slate-800/80 rounded-2xl p-4">
+                  <p className="text-xs uppercase tracking-wider text-slate-400 mb-1">Your place in line</p>
+                  <p className="text-4xl font-black text-white">#{queueInfo.position}</p>
+                </div>
+                <div className="bg-slate-800/80 rounded-2xl p-4">
+                  <p className="text-xs uppercase tracking-wider text-slate-400 mb-1">Estimated wait</p>
+                  <p className="text-4xl font-black text-white flex items-center justify-center">
+                    <Clock className="w-6 h-6 mr-2 text-slate-400" />
+                    {queueInfo.eta_minutes}<span className="text-lg font-semibold ml-1">min</span>
+                  </p>
+                </div>
+              </div>
+              <p className="text-amber-300 font-semibold mb-2">Please stay in the call and keep this page open.</p>
+              <p className="text-slate-400 text-sm">
+                {queueInfo.active} of {queueInfo.capacity} interview rooms are in use. Your camera and microphone stay
+                ready, and nothing is recorded until your interview begins.
+              </p>
+            </div>
+          </div>
+        )}
 
         {/* AI Subtitles Overlay - bottom center */}
         <div className="absolute bottom-28 left-4 right-4 flex justify-center pointer-events-none z-10">

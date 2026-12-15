@@ -1,0 +1,168 @@
+{
+  "students": 1000,
+  "peak_students_online": 1000,
+  "interviews": 40,
+  "elapsed_seconds": 652,
+  "endpoints": {
+    "/api/v1/gamification/leaderboard": {
+      "count": 4152,
+      "p50": 0.014,
+      "p95": 0.029,
+      "p99": 0.045,
+      "statuses": {
+        "200": 4152
+      }
+    },
+    "/api/v1/gamification/record-activity": {
+      "count": 1000,
+      "p50": 0.01,
+      "p95": 0.024,
+      "p99": 0.037,
+      "statuses": {
+        "200": 1000
+      }
+    },
+    "/api/v1/prep/daily-plan": {
+      "count": 4152,
+      "p50": 0.017,
+      "p95": 0.035,
+      "p99": 0.055,
+      "statuses": {
+        "200": 4152
+      }
+    },
+    "/api/v1/prep/notes": {
+      "count": 4152,
+      "p50": 0.015,
+      "p95": 0.03,
+      "p99": 0.049,
+      "statuses": {
+        "200": 4152
+      }
+    },
+    "/api/v1/students/applications": {
+      "count": 662,
+      "p50": 0.008,
+      "p95": 0.019,
+      "p99": 0.027,
+      "statuses": {
+        "200": 662
+      }
+    },
+    "/api/v1/students/interviews": {
+      "count": 4152,
+      "p50": 0.015,
+      "p95": 0.031,
+      "p99": 0.047,
+      "statuses": {
+        "200": 4152
+      }
+    },
+    "/api/v1/students/jobs": {
+      "count": 682,
+      "p50": 0.011,
+      "p95": 0.025,
+      "p99": 0.04,
+      "statuses": {
+        "200": 682
+      }
+    },
+    "/api/v1/students/me": {
+      "count": 4152,
+      "p50": 0.014,
+      "p95": 0.029,
+      "p99": 0.042,
+      "statuses": {
+        "200": 4152
+      }
+    },
+    "/api/v1/students/recommended-jobs": {
+      "count": 4152,
+      "p50": 0.017,
+      "p95": 0.034,
+      "p99": 0.054,
+      "statuses": {
+        "200": 4152
+      }
+    },
+    "/api/v1/students/resumes/latest": {
+      "count": 4152,
+      "p50": 0.015,
+      "p95": 0.031,
+      "p99": 0.049,
+      "statuses": {
+        "200": 4152
+      }
+    },
+    "/api/v1/students/usage": {
+      "count": 4152,
+      "p50": 0.017,
+      "p95": 0.034,
+      "p99": 0.053,
+      "statuses": {
+        "200": 4152
+      }
+    },
+    "PAGE /auth/login": {
+      "count": 238,
+      "p50": 0.004,
+      "p95": 0.008,
+      "p99": 0.01,
+      "statuses": {
+        "200": 238
+      }
+    },
+    "PAGE /student/dashboard": {
+      "count": 1000,
+      "p50": 0.004,
+      "p95": 0.008,
+      "p99": 0.012,
+      "statuses": {
+        "200": 1000
+      }
+    },
+    "PAGE /student/jobs": {
+      "count": 682,
+      "p50": 0.004,
+      "p95": 0.008,
+      "p99": 0.01,
+      "statuses": {
+        "200": 682
+      }
+    },
+    "POST /auth/login": {
+      "count": 238,
+      "p50": 0.253,
+      "p95": 0.31,
+      "p99": 0.4,
+      "statuses": {
+        "200": 238
+      }
+    },
+    "STATIC /_next/static/*": {
+      "count": 3000,
+      "p50": 0.001,
+      "p95": 0.002,
+      "p99": 0.004,
+      "statuses": {
+        "200": 3000
+      }
+    }
+  },
+  "interview_summary": {
+    "completed": 40,
+    "total": 40,
+    "waited_in_line": 25,
+    "max_queue_position": 25,
+    "wait_seconds_p50": 203.2,
+    "wait_seconds_max": 522.2,
+    "interview_seconds_p50": 368.0,
+    "dropped_and_resumed_ok": 8,
+    "dropped_total": 8,
+    "answers_transcribed": 185,
+    "interviews_with_errors": 0,
+    "error_samples": []
+  },
+  "total_requests": 40718,
+  "failed_requests_after_retry": 0
+}

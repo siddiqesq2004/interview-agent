@@ -55,8 +55,9 @@ export default function StudentJobsPage() {
     }
     fetchJobs();
     const interval = setInterval(() => {
+      if (document.hidden) return; // don't refresh tabs nobody is looking at
       fetchJobs();
-    }, 15000); // 15s background auto-refresh
+    }, 60000); // 60s background auto-refresh (light on the server with many students)
     return () => clearInterval(interval);
   }, [router]);
 

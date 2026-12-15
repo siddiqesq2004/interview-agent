@@ -325,7 +325,7 @@ import io
 from app.worker.tasks import analyze_resume
 
 @router.post("/resumes/upload")
-async def upload_resume(
+def upload_resume(
     file: UploadFile = File(...),
     db: Session = Depends(deps.get_db),
     current_user: User = Depends(deps.get_current_active_student)
@@ -337,7 +337,7 @@ async def upload_resume(
     if not file.filename.endswith('.pdf'):
         raise HTTPException(status_code=400, detail="Only PDF files are supported")
 
-    content = await file.read()
+    content = file.file.read()  # sync endpoint: runs in a worker thread, not blocking others
     
     # Extract text using PyPDF2
     text = ""
