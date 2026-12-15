@@ -195,53 +195,62 @@ def delete_student(
     db: Session = Depends(deps.get_db),
     current_user: User = Depends(deps.get_current_active_superuser)
 ):
+    import os
+    import json
+    from app.models.all_models import AIUsageLog, PrepNote, DailyPlan
+
+    student = db.query(Student).filter(Student.id == student_id).first()
+    if not student:
+        raise HTTPException(status_code=404, detail="Student not found")
+
+    # Files are removed only after the database delete has committed,
+    # so a failed delete never leaves a student without their resume or snapshots.
+    files_to_remove = []
     try:
-        student = db.query(Student).filter(Student.id == student_id).first()
-        if not student:
-            raise HTTPException(status_code=404, detail="Student not found")
-            
-        apps = db.query(Application).filter(Application.student_id == student.id).all()
-        import os
-        import json
-        for app in apps:
-            db.query(InterviewQuestion).filter(InterviewQuestion.interview_id.in_(
-                db.query(Interview.id).filter(Interview.application_id == app.id)
-            )).delete(synchronize_session=False)
-            interviews = db.query(Interview).filter(Interview.application_id == app.id).all()
-            for interview in interviews:
-                if interview.report_json:
-                    try:
-                        report_data = json.loads(interview.report_json)
-                        if "snapshots" in report_data:
-                            for snap in report_data["snapshots"]:
-                                snap_path = os.path.join(os.getcwd(), snap["url"].lstrip("/"))
-                                if os.path.exists(snap_path):
-                                    os.remove(snap_path)
-                    except Exception as e:
-                        print(f"Error deleting snapshots: {e}")
-                db.query(Interview).filter(Interview.id == interview.id).delete(synchronize_session=False)
+        app_ids = [a.id for a in db.query(Application.id).filter(Application.student_id == student.id)]
+        interviews = db.query(Interview).filter(Interview.application_id.in_(app_ids)).all() if app_ids else []
+        for interview in interviews:
+            if interview.report_json:
+                try:
+                    for snap in json.loads(interview.report_json).get("snapshots", []):
+                        if snap.get("url"):
+                            files_to_remove.append(snap["url"])
+                except (ValueError, AttributeError):
+                    pass
+        interview_ids = [i.id for i in interviews]
+        if interview_ids:
+            db.query(InterviewQuestion).filter(InterviewQuestion.interview_id.in_(interview_ids)).delete(synchronize_session=False)
+            db.query(Interview).filter(Interview.id.in_(interview_ids)).delete(synchronize_session=False)
         db.query(Application).filter(Application.student_id == student.id).delete(synchronize_session=False)
-        
-        resumes = db.query(Resume).filter(Resume.student_id == student.id).all()
-        for resume in resumes:
+
+        for resume in db.query(Resume).filter(Resume.student_id == student.id).all():
             if resume.file_url:
-                file_path = os.path.join(os.getcwd(), resume.file_url.lstrip("/"))
-                if os.path.exists(file_path):
-                    os.remove(file_path)
-            db.query(Resume).filter(Resume.id == resume.id).delete(synchronize_session=False)
-        
+                files_to_remove.append(resume.file_url)
+        db.query(Resume).filter(Resume.student_id == student.id).delete(synchronize_session=False)
+
+        db.query(PrepNote).filter(PrepNote.student_id == student.id).delete(synchronize_session=False)
+        db.query(DailyPlan).filter(DailyPlan.student_id == student.id).delete(synchronize_session=False)
+
         user_id = student.user_id
         db.query(Student).filter(Student.id == student.id).delete(synchronize_session=False)
         if user_id:
-            from app.models.all_models import AIUsageLog
             db.query(AIUsageLog).filter(AIUsageLog.user_id == user_id).delete(synchronize_session=False)
             db.query(User).filter(User.id == user_id).delete(synchronize_session=False)
-            
+
         db.commit()
-        return {"message": "Student deleted successfully"}
     except Exception as e:
-        import traceback
-        return {"error": "Student deletion failed", "detail": str(e), "traceback": traceback.format_exc()}
+        db.rollback()
+        return {"error": "Student deletion failed", "detail": str(e)}
+
+    for url in files_to_remove:
+        path = os.path.join(os.getcwd(), url.lstrip("/"))
+        try:
+            if os.path.exists(path):
+                os.remove(path)
+        except OSError as e:
+            print(f"Could not remove {path}: {e}")
+
+    return {"message": "Student deleted successfully"}
 
 @router.get("/jobs")
 def list_jobs(
