@@ -648,16 +648,6 @@ export default function StudentDashboard() {
 
         {/* Sidebar Panel */}
         <div className="space-y-6">
-          <div className="bg-imperial text-white rounded-2xl p-8 shadow-lg relative overflow-hidden">
-            <div className="absolute top-0 right-0 w-32 h-32 bg-white opacity-5 rounded-full -mr-10 -mt-10"></div>
-            <h3 className="text-lg font-bold mb-2">Premium Trial</h3>
-            <p className="text-blue-100 text-sm mb-4">Your 7-day premium access is active. Enjoy unlimited AI interviews.</p>
-            <div className="w-full bg-black/20 rounded-full h-2 mb-2">
-              <div className="bg-white h-2 rounded-full" style={{ width: '40%' }}></div>
-            </div>
-            <p className="text-xs text-blue-200 text-right">4 days remaining</p>
-          </div>
-
           {usage && (
             <div className="bg-white border border-slate-200 rounded-2xl p-8 shadow-sm">
               <h3 className="text-lg font-bold text-slate-900 mb-4">Your Limits</h3>
