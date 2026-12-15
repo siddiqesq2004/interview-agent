@@ -350,6 +350,10 @@ async def upload_resume(
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"Failed to parse PDF: {str(e)}")
 
+    # Monthly resume analysis limit (raises 429 when used up)
+    from app.services import usage
+    usage_event = usage.reserve(db, student.id, usage.RESUME_ANALYSIS)
+
     # Save the file to disk so it can be downloaded later
     import os
     import time
@@ -374,6 +378,8 @@ async def upload_resume(
         overall_score=0.0 # Will be updated by AI worker
     )
     db.add(resume)
+    db.flush()
+    usage_event.ref_id = resume.id
     db.commit()
     db.refresh(resume)
 
@@ -432,3 +438,16 @@ def get_student_interviews(
         })
         
     return results
+
+
+@router.get("/usage")
+def get_my_usage(
+    db: Session = Depends(deps.get_db),
+    current_user: User = Depends(deps.get_current_active_student)
+):
+    """Interviews left this week and resume analyses left this month."""
+    from app.services import usage
+    student = db.query(Student).filter(Student.user_id == current_user.id).first()
+    if not student:
+        raise HTTPException(status_code=404, detail="Student profile not found")
+    return usage.get_usage(db, student.id)

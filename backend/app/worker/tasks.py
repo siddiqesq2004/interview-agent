@@ -18,6 +18,8 @@ def analyze_resume(resume_id: int):
                 print("CLAUDE_API_KEY is not configured.")
                 resume.overall_score = 0
                 resume.ai_analysis_json = json.dumps({"error": "AI not configured"})
+                from app.services import usage
+                usage.refund(db, usage.RESUME_ANALYSIS, resume.id)
                 db.commit()
                 return
 
@@ -81,6 +83,9 @@ The JSON must perfectly match this schema:
                 print(f"Error calling Claude API: {e}")
                 resume.overall_score = 0
                 resume.ai_analysis_json = json.dumps({"error": f"AI Processing Failed: {str(e)}"})
+                # Analysis failed, so the student gets this resume analysis back
+                from app.services import usage
+                usage.refund(db, usage.RESUME_ANALYSIS, resume.id)
                 db.commit()
     finally:
         db.close()
@@ -233,6 +238,9 @@ Schema:
             failed_interview = db.query(Interview).filter(Interview.id == interview_id).first()
             if failed_interview:
                 failed_interview.status = "FAILED"
+                # Question generation failed, so the student gets this interview back
+                from app.services import usage
+                usage.refund(db, usage.INTERVIEW, interview_id)
                 db.commit()
             
     finally:

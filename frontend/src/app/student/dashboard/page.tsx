@@ -65,6 +65,21 @@ interface LeaderboardEntry {
   is_me: boolean;
 }
 
+interface UsageLimit {
+  used: number;
+  limit: number;
+  remaining: number;
+  resets_at: string;
+}
+
+interface Usage {
+  interviews: UsageLimit;
+  resume_analyses: UsageLimit;
+}
+
+const formatResetDate = (iso: string) =>
+  new Date(iso).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", weekday: "short", day: "numeric", month: "short" });
+
 interface DailyPlan {
   focus_area: string;
   reason: string;
@@ -92,6 +107,18 @@ export default function StudentDashboard() {
   const [errorMessage, setErrorMessage] = useState<string>("");
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [applyingJobId, setApplyingJobId] = useState<number | null>(null);
+  const [usage, setUsage] = useState<Usage | null>(null);
+
+  const fetchUsage = async () => {
+    const token = localStorage.getItem("token");
+    if (!token) return;
+    try {
+      const res = await fetch("/api/v1/students/usage", { headers: { Authorization: `Bearer ${token}` } });
+      if (res.ok) setUsage(await res.json());
+    } catch (err) {
+      console.error(err);
+    }
+  };
 
   const fetchDashboardData = async () => {
     const token = localStorage.getItem("token");
@@ -308,8 +335,10 @@ export default function StudentDashboard() {
       return;
     }
     fetchDashboardData();
+    fetchUsage();
     const interval = setInterval(() => {
       fetchDashboardData();
+      fetchUsage();
     }, 15000); // 15s background auto-refresh
     return () => clearInterval(interval);
   }, [router]);
@@ -628,6 +657,34 @@ export default function StudentDashboard() {
             </div>
             <p className="text-xs text-blue-200 text-right">4 days remaining</p>
           </div>
+
+          {usage && (
+            <div className="bg-white border border-slate-200 rounded-2xl p-8 shadow-sm">
+              <h3 className="text-lg font-bold text-slate-900 mb-4">Your Limits</h3>
+              <div className="space-y-4">
+                {[
+                  { label: "AI interviews this week", u: usage.interviews },
+                  { label: "Resume analyses this month", u: usage.resume_analyses },
+                ].map(({ label, u }) => (
+                  <div key={label}>
+                    <div className="flex justify-between items-center">
+                      <span className="text-slate-600">{label}</span>
+                      <span className={`font-bold ${u.remaining === 0 ? "text-red-600" : "text-slate-900"}`}>
+                        {u.remaining} of {u.limit} left
+                      </span>
+                    </div>
+                    <div className="w-full bg-slate-100 rounded-full h-2 mt-2">
+                      <div
+                        className={`h-2 rounded-full ${u.remaining === 0 ? "bg-red-500" : "bg-imperial"}`}
+                        style={{ width: `${u.limit > 0 ? Math.min(100, (u.used / u.limit) * 100) : 0}%` }}
+                      ></div>
+                    </div>
+                    <p className="text-xs text-slate-500 mt-1">Resets {formatResetDate(u.resets_at)}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
 
           <div className="bg-white border border-slate-200 rounded-2xl p-8 shadow-sm">
             <h3 className="text-lg font-bold text-slate-900 mb-4">Your Progress</h3>

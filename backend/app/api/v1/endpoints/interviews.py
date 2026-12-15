@@ -7,6 +7,7 @@ from pydantic import BaseModel
 import PyPDF2
 import io
 from app.worker.tasks import generate_interview_questions
+from app.services import usage
 
 router = APIRouter()
 
@@ -38,6 +39,9 @@ def start_resume_mock_interview(
     latest_resume = db.query(Resume).filter(Resume.student_id == student.id).order_by(Resume.created_at.desc()).first()
     if not latest_resume:
         raise HTTPException(status_code=400, detail="Please upload a resume first to start a resume-based interview.")
+
+    # Weekly interview limit (raises 429 when used up)
+    usage_event = usage.reserve(db, student.id, usage.INTERVIEW)
         
     # Get or create the SYSTEM_RESUME_MOCK job
     mock_job = db.query(Job).filter(Job.source == "SYSTEM_RESUME_MOCK").first()
@@ -70,6 +74,8 @@ def start_resume_mock_interview(
         status="IN_PROGRESS"
     )
     db.add(interview)
+    db.flush()
+    usage_event.ref_id = interview.id
     db.commit()
     db.refresh(interview)
     
@@ -93,11 +99,15 @@ def start_interview(
     
     is_new = False
     if not interview or (interview.status == "COMPLETED" and restart):
+        # Weekly interview limit (raises 429 when used up)
+        usage_event = usage.reserve(db, application.student_id, usage.INTERVIEW)
         interview = Interview(
             application_id=app_id,
             status="IN_PROGRESS"
         )
         db.add(interview)
+        db.flush()
+        usage_event.ref_id = interview.id
         db.commit()
         db.refresh(interview)
         is_new = True
@@ -105,6 +115,9 @@ def start_interview(
     question_count = db.query(InterviewQuestion).filter(InterviewQuestion.interview_id == interview.id).count()
     if question_count == 0:
         if interview.status == "FAILED":
+            # A failed interview was refunded; retrying it uses the limit again
+            if not usage.is_charged(db, usage.INTERVIEW, interview.id):
+                usage.reserve(db, application.student_id, usage.INTERVIEW, ref_id=interview.id)
             interview.status = "IN_PROGRESS"
             import datetime
             interview.created_at = datetime.datetime.utcnow()
@@ -139,6 +152,9 @@ async def upload_interview_resume(
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"Failed to parse PDF: {str(e)}")
 
+    # Monthly resume analysis limit (raises 429 when used up)
+    usage_event = usage.reserve(db, interview.application.student_id, usage.RESUME_ANALYSIS)
+
     # Save the file to disk so it can be downloaded later
     import os
     import time
@@ -162,6 +178,8 @@ async def upload_interview_resume(
         overall_score=0.0
     )
     db.add(resume)
+    db.flush()
+    usage_event.ref_id = resume.id
     db.commit()
     db.refresh(resume)
     
@@ -197,6 +215,8 @@ def get_interview_status(
         time_diff = datetime.datetime.utcnow() - interview.created_at
         if time_diff.total_seconds() > 60:
             interview.status = "FAILED"
+            # The student never got this interview, so give the unit back
+            usage.refund(db, usage.INTERVIEW, interview.id)
             db.commit()
     
     return {

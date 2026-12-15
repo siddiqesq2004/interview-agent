@@ -41,6 +41,10 @@ class Settings(BaseSettings):
     SMTP_PASSWORD: str = ""
     FRONTEND_URL: str = "http://localhost:3000"
 
+    # Per-student usage limits (resume-based and role-based interviews count together)
+    INTERVIEW_WEEKLY_LIMIT: int = 2
+    RESUME_ANALYSIS_MONTHLY_LIMIT: int = 4
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_ignore_empty=True,

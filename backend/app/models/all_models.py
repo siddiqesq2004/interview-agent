@@ -211,3 +211,18 @@ class DailyPlan(Base):
     created_at = Column(DateTime, default=datetime.utcnow)
     
     student = relationship("Student")
+
+class UsageEvent(Base):
+    """One row per unit of limited AI usage (an interview or a resume analysis).
+
+    student_id is deliberately not a foreign key, so deleting a student never
+    fails because of usage history.
+    """
+    __tablename__ = "usage_events"
+
+    id = Column(Integer, primary_key=True, index=True)
+    student_id = Column(Integer, index=True, nullable=False)
+    kind = Column(String, index=True, nullable=False)  # INTERVIEW, RESUME_ANALYSIS
+    ref_id = Column(Integer, nullable=True, index=True)  # interviews.id or resumes.id
+    status = Column(String, default="COUNTED", nullable=False)  # COUNTED, REFUNDED
+    created_at = Column(DateTime, default=datetime.utcnow, index=True)

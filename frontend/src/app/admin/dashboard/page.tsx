@@ -809,6 +809,28 @@ export default function AdminDashboard() {
                       <p className="text-2xl font-black text-imperial">{studentDetails.applications_count}</p>
                     </div>
                   </div>
+
+                  {studentDetails.usage && (
+                    <div>
+                      <h4 className="font-bold text-lg text-slate-800 mb-3">Limits Left</h4>
+                      <div className="grid grid-cols-2 gap-4">
+                        {[
+                          { label: "Interviews this week", u: studentDetails.usage.interviews },
+                          { label: "Resume analyses this month", u: studentDetails.usage.resume_analyses },
+                        ].map(({ label, u }) => (
+                          <div key={label} className={`rounded-xl p-4 border ${u.remaining === 0 ? "bg-red-50 border-red-100" : "bg-slate-50 border-slate-100"}`}>
+                            <p className="text-sm text-slate-500 font-medium mb-1">{label}</p>
+                            <p className={`text-2xl font-black ${u.remaining === 0 ? "text-red-600" : "text-imperial"}`}>
+                              {u.remaining} of {u.limit} left
+                            </p>
+                            <p className="text-xs text-slate-500 mt-1">
+                              Used {u.used} · resets {new Date(u.resets_at).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", weekday: "short", day: "numeric", month: "short" })}
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                   
                   <div>
                     <h4 className="font-bold text-lg text-slate-800 mb-3">Interview History</h4>

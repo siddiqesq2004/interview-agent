@@ -421,4 +421,13 @@ def get_student_details(
         "resume_score": resume.overall_score if resume else None,
         "applications_count": len(apps),
         "interviews": interviews,
+        "usage": _student_usage(db, student.id),
     }
+
+
+def _student_usage(db: Session, student_id: int):
+    from app.services import usage
+    try:
+        return usage.get_usage(db, student_id)
+    except Exception:
+        return None
