@@ -1,7 +1,7 @@
 "use client";
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Calendar, ChevronLeft, ChevronRight } from "lucide-react";
+import { Calendar, CalendarCheck, ChevronLeft, ChevronRight } from "lucide-react";
 
 interface DailyPlan {
   focus_area: string;
@@ -112,7 +112,7 @@ export default function DailyPlanPage() {
         <div className="lg:col-span-3 bg-white border border-slate-200 rounded-2xl p-8 shadow-sm flex flex-col min-h-[400px]">
           <h2 className="text-xl font-bold flex items-center justify-between text-slate-800 mb-6 border-b border-slate-100 pb-4">
             <div className="flex items-center space-x-2">
-              <span className="text-indigo-500">✨</span>
+              <CalendarCheck className="w-6 h-6 text-indigo-500" />
               <span>{selectedDate === today ? "Today's Plan" : "Historical Plan"}</span>
             </div>
             <span className="text-sm font-normal text-slate-500">{formattedSelectedDate}</span>

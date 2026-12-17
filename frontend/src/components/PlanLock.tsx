@@ -1,5 +1,5 @@
 "use client";
-import { Lock, Sparkles, Clock, CheckCircle2 } from "lucide-react";
+import { Lock, Crown, Clock, CheckCircle2 } from "lucide-react";
 
 export type PlanAccess = {
   status: "trial" | "paid" | "expired";
@@ -10,9 +10,12 @@ export type PlanAccess = {
   locked_sections: string[];
 };
 
-// Which plan section each student page belongs to. Pages not listed
-// (Overview, Profile, Settings) are always open.
+// Which plan section each student page belongs to. During the free week only
+// Daily Prep is open; everything else needs the paid plan.
 export const SECTION_BY_PATH: { prefix: string; section: string; name: string }[] = [
+  { prefix: "/student/dashboard", section: "overview", name: "Overview" },
+  { prefix: "/student/profile", section: "profile", name: "My Profile" },
+  { prefix: "/student/settings", section: "settings", name: "Settings" },
   { prefix: "/student/jobs", section: "jobs", name: "Find Jobs" },
   { prefix: "/student/mock-interviews", section: "mock_interviews", name: "Mock Interviews" },
   { prefix: "/student/interviews", section: "mock_interviews", name: "Mock Interviews" },
@@ -73,7 +76,7 @@ export function UpgradeBanner({ access }: { access: PlanAccess }) {
       : "Your free week has ended. Upgrade to unlock Daily Prep and every other section.";
   return (
     <div className={`mb-6 rounded-2xl px-5 py-4 flex items-start space-x-3 border ${access.status === "trial" ? "bg-blue-50 border-blue-100 text-blue-900" : "bg-amber-50 border-amber-200 text-amber-900"}`}>
-      <Sparkles className="w-5 h-5 mt-0.5 flex-shrink-0" />
+      <Crown className="w-5 h-5 mt-0.5 flex-shrink-0" />
       <div className="text-sm">
         <p className="font-semibold">{text}</p>
         <p className="mt-1 opacity-80">{UPGRADE_HOW}</p>

@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState, useRef } from "react";
 import { useRouter } from "next/navigation";
-import { UploadCloud, FileText, CheckCircle2, AlertCircle } from "lucide-react";
+import { UploadCloud, FileText, CheckCircle2, AlertCircle, Target } from "lucide-react";
 import { PlanAccess, LockedCard, isLocked } from "@/components/PlanLock";
 
 interface Job {
@@ -737,7 +737,7 @@ export default function StudentDashboard() {
           <div className="bg-white border border-slate-200 rounded-2xl p-8 shadow-sm">
             <div className="flex justify-between items-center mb-6">
               <h2 className="text-xl font-bold flex items-center space-x-2 text-slate-800">
-                <span>✨</span>
+                <Target className="w-6 h-6 text-imperial" />
                 <span>Recommended Matches</span>
               </h2>
               <span className="text-sm font-medium text-imperial bg-blue-50 px-3 py-1 rounded-full">Matches based on your resume</span>

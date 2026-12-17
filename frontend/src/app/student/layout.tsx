@@ -7,7 +7,6 @@ import {
   Briefcase, 
   Settings, 
   LogOut,
-  Sparkles,
   ChevronRight,
   Search,
   GraduationCap,
@@ -87,6 +86,13 @@ export default function StudentLayout({
   const access = student?.access;
   const currentSection = sectionForPath(pathname || "");
   const pageLocked = !!currentSection && isLocked(access, currentSection.section);
+
+  // Free-week students land on Daily Prep, the one section open to them.
+  useEffect(() => {
+    if (pageLocked && currentSection?.section === "overview" && access?.open_sections.includes("daily_prep")) {
+      router.replace("/student/daily-plan");
+    }
+  }, [pageLocked, currentSection, access, router]);
 
   if (!student) {
     return (

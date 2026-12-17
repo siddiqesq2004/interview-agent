@@ -27,7 +27,7 @@ def get_student_profile(
         "access": plan.get_access(student),
     }
 
-@router.get("/resumes/latest")
+@router.get("/resumes/latest", dependencies=[Depends(plan.require("overview"))])
 def get_latest_resume(
     db: Session = Depends(deps.get_db),
     current_user: User = Depends(deps.get_current_active_student)
@@ -326,7 +326,7 @@ import PyPDF2
 import io
 from app.worker.tasks import analyze_resume
 
-@router.post("/resumes/upload", dependencies=[Depends(plan.require("daily_prep"))])
+@router.post("/resumes/upload", dependencies=[Depends(plan.require("overview"))])
 def upload_resume(
     file: UploadFile = File(...),
     db: Session = Depends(deps.get_db),
@@ -442,7 +442,7 @@ def get_student_interviews(
     return results
 
 
-@router.get("/usage")
+@router.get("/usage", dependencies=[Depends(plan.require("overview"))])
 def get_my_usage(
     db: Session = Depends(deps.get_db),
     current_user: User = Depends(deps.get_current_active_student)

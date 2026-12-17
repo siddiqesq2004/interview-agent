@@ -1,6 +1,6 @@
 "use client";
 import { useRouter, useParams } from "next/navigation";
-import { CheckCircle2, Clock, ArrowRight, ShieldCheck, Sparkles, Building2 } from "lucide-react";
+import { CheckCircle2, Clock, ArrowRight, ShieldCheck, Building2 } from "lucide-react";
 import { useEffect, useState } from "react";
 
 export default function StudentInterviewResultPage() {

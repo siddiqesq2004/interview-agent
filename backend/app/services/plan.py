@@ -1,9 +1,9 @@
 """Free trial and paid plan access.
 
 - Every student gets a free trial of FREE_TRIAL_DAYS from signup. During the
-  trial only Daily Prep (and resume upload, which Daily Prep uses) is open.
-- After the trial, everything except Overview, Profile and Settings stays
-  locked until an admin marks the student as paid with an end date.
+  trial only Daily Prep is open; every other section is locked.
+- After the trial, everything (Daily Prep too) stays locked until an admin
+  marks the student as paid with an end date.
 - When paid_until passes, the student is locked again until renewed.
 
 A payment gateway can later set the same fields (plan, paid_until) once a
@@ -30,7 +30,7 @@ EXPIRED = "expired"
 
 DAILY_PREP = "daily_prep"
 # Sections that need a paid plan.
-PAID_SECTIONS = ["jobs", "mock_interviews", "applications", "notes", "leaderboard"]
+PAID_SECTIONS = ["overview", "jobs", "mock_interviews", "applications", "notes", "leaderboard", "profile", "settings"]
 ALL_SECTIONS = [DAILY_PREP] + PAID_SECTIONS
 
 

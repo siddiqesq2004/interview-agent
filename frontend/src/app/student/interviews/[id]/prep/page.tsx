@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState, useRef } from "react";
 import { useRouter, useParams } from "next/navigation";
-import { Sparkles, BrainCircuit, CheckCircle2, Video, Mic, AlertCircle, UploadCloud } from "lucide-react";
+import { Play, BrainCircuit, CheckCircle2, Video, Mic, AlertCircle, UploadCloud } from "lucide-react";
 
 export default function InterviewPrepPage() {
   const router = useRouter();
@@ -163,7 +163,7 @@ export default function InterviewPrepPage() {
           
           <div className="w-20 h-20 bg-white/10 backdrop-blur-sm rounded-2xl flex items-center justify-center mx-auto mb-6 shadow-inner border border-white/20">
             {isReady ? (
-              <Sparkles className="w-10 h-10 text-emerald-300 animate-pulse" />
+              <CheckCircle2 className="w-10 h-10 text-emerald-300 animate-pulse" />
             ) : (
               <BrainCircuit className="w-10 h-10 text-white animate-pulse" />
             )}
@@ -318,7 +318,7 @@ export default function InterviewPrepPage() {
                   : "bg-slate-200 text-slate-400 cursor-not-allowed"
               }`}
             >
-              <Sparkles className="w-6 h-6 mr-2" />
+              <Play className="w-6 h-6 mr-2" />
               Begin Interview
             </button>
             
