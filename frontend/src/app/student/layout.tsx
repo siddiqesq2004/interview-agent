@@ -13,9 +13,11 @@ import {
   GraduationCap,
   Calendar,
   Notebook,
-  Trophy
+  Trophy,
+  Lock
 } from "lucide-react";
 import { useEffect, useState } from "react";
+import { PlanAccess, PlanBadge, UpgradeBanner, LockedSection, sectionForPath, isLocked } from "@/components/PlanLock";
 
 export default function StudentLayout({
   children,
@@ -24,7 +26,7 @@ export default function StudentLayout({
 }) {
   const pathname = usePathname();
   const router = useRouter();
-  const [student, setStudent] = useState<{name: string, college: string, profile_pic_url?: string} | null>(null);
+  const [student, setStudent] = useState<{name: string, college: string, profile_pic_url?: string, access?: PlanAccess} | null>(null);
 
   useEffect(() => {
     const token = localStorage.getItem("token");
@@ -72,15 +74,19 @@ export default function StudentLayout({
 
   const navItems = [
     { name: "Overview", href: "/student/dashboard", icon: LayoutDashboard },
+    { name: "Daily Prep Plan", href: "/student/daily-plan", icon: Calendar },
     { name: "Find Jobs", href: "/student/jobs", icon: Search },
     { name: "Mock Interviews", href: "/student/mock-interviews", icon: GraduationCap },
     { name: "Applications", href: "/student/applications", icon: Briefcase },
-    { name: "Daily Prep Plan", href: "/student/daily-plan", icon: Calendar },
     { name: "My Notes", href: "/student/prep-notes", icon: Notebook },
     { name: "Leaderboard", href: "/student/leaderboard", icon: Trophy },
     { name: "My Profile", href: "/student/profile", icon: UserCircle },
     { name: "Settings", href: "/student/settings", icon: Settings },
   ];
+
+  const access = student?.access;
+  const currentSection = sectionForPath(pathname || "");
+  const pageLocked = !!currentSection && isLocked(access, currentSection.section);
 
   if (!student) {
     return (
@@ -118,12 +124,15 @@ export default function StudentLayout({
               <p className="text-xs text-blue-200 truncate">{student.college}</p>
             </div>
           </div>
+          {access && <div className="mt-4"><PlanBadge access={access} /></div>}
         </div>
 
         {/* Navigation */}
         <nav className="flex-1 px-4 space-y-2 overflow-y-auto scrollbar-hide mt-2">
           {navItems.map((item) => {
             const isActive = pathname === item.href;
+            const sec = sectionForPath(item.href);
+            const locked = !!sec && isLocked(access, sec.section);
             return (
               <Link
                 key={item.name}
@@ -138,7 +147,11 @@ export default function StudentLayout({
                   <item.icon className={`w-5 h-5 ${isActive ? "text-imperial" : "text-blue-200 group-hover:text-white"}`} />
                   <span className="font-medium">{item.name}</span>
                 </div>
-                {isActive && <ChevronRight className="w-4 h-4 opacity-50" />}
+                {locked ? (
+                  <Lock className={`w-4 h-4 ${isActive ? "text-imperial" : "text-blue-300"}`} aria-label="Locked" />
+                ) : (
+                  isActive && <ChevronRight className="w-4 h-4 opacity-50" />
+                )}
               </Link>
             );
           })}
@@ -172,7 +185,12 @@ export default function StudentLayout({
         {/* Scrollable Content */}
         <div className="flex-1 overflow-y-auto p-6 md:p-10 relative">
           <div className="max-w-5xl mx-auto w-full relative z-10">
-            {children}
+            {access && access.status !== "paid" && !pageLocked && <UpgradeBanner access={access} />}
+            {pageLocked && access && currentSection ? (
+              <LockedSection name={currentSection.name} access={access} />
+            ) : (
+              children
+            )}
           </div>
         </div>
       </main>

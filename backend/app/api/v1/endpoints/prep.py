@@ -5,6 +5,7 @@ from pydantic import BaseModel
 import json
 
 from app.api import deps
+from app.services import plan
 from app.models.user import User
 from app.models.all_models import Student, PrepNote, Resume, Interview, Application
 from app.core.config import settings
@@ -15,7 +16,7 @@ router = APIRouter()
 class NoteCreate(BaseModel):
     content: str
 
-@router.get("/daily-plan")
+@router.get("/daily-plan", dependencies=[Depends(plan.require("daily_prep"))])
 def get_daily_prep_plan(
     plan_date: str = None,
     db: Session = Depends(deps.get_db),
@@ -160,7 +161,7 @@ def get_daily_prep_plan(
             ]
         }
 
-@router.get("/notes")
+@router.get("/notes", dependencies=[Depends(plan.require("notes"))])
 def get_notes(
     db: Session = Depends(deps.get_db),
     current_user: User = Depends(deps.get_current_active_student)
@@ -169,7 +170,7 @@ def get_notes(
     notes = db.query(PrepNote).filter(PrepNote.student_id == student.id).order_by(PrepNote.created_at.desc()).all()
     return [{"id": n.id, "content": n.content, "created_at": n.created_at.isoformat()} for n in notes]
 
-@router.post("/notes")
+@router.post("/notes", dependencies=[Depends(plan.require("notes"))])
 def create_note(
     note_in: NoteCreate,
     db: Session = Depends(deps.get_db),
@@ -182,7 +183,7 @@ def create_note(
     db.refresh(note)
     return {"id": note.id, "content": note.content, "created_at": note.created_at.isoformat()}
 
-@router.delete("/notes/{note_id}")
+@router.delete("/notes/{note_id}", dependencies=[Depends(plan.require("notes"))])
 def delete_note(
     note_id: int,
     db: Session = Depends(deps.get_db),
@@ -197,7 +198,7 @@ def delete_note(
     db.commit()
     return {"message": "Note deleted"}
 
-@router.put("/notes/{note_id}")
+@router.put("/notes/{note_id}", dependencies=[Depends(plan.require("notes"))])
 def update_note(
     note_id: int,
     note_in: NoteCreate,

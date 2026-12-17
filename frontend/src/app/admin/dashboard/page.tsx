@@ -34,6 +34,26 @@ interface Student {
   email: string;
   college: string;
   profile_pic_url?: string;
+  plan_status?: "trial" | "paid" | "expired";
+  paid_until?: string | null;
+  trial_ends_at?: string;
+}
+
+const fmtIST = (iso?: string | null) =>
+  iso ? new Date(iso).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", year: "numeric" }) : "";
+
+// YYYY-MM-DD for a date `days` from today, India time.
+const istDatePlus = (days: number) =>
+  new Date(Date.now() + days * 86400000).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+
+function PlanPill({ status, paidUntil, trialEnds }: { status?: string; paidUntil?: string | null; trialEnds?: string }) {
+  if (status === "paid") {
+    return <span className="inline-block text-xs font-bold px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-100">Paid · until {fmtIST(paidUntil)}</span>;
+  }
+  if (status === "trial") {
+    return <span className="inline-block text-xs font-bold px-3 py-1 rounded-full bg-blue-50 text-blue-700 border border-blue-100">Free trial · ends {fmtIST(trialEnds)}</span>;
+  }
+  return <span className="inline-block text-xs font-bold px-3 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200">Locked · trial ended</span>;
 }
 
 interface Job {
@@ -58,6 +78,9 @@ export default function AdminDashboard() {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [searchQuery, setSearchQuery] = useState("");
+  const [selectedStudentIds, setSelectedStudentIds] = useState<Set<number>>(new Set());
+  const [paidUntil, setPaidUntil] = useState<string>(istDatePlus(30));
+  const [planBusy, setPlanBusy] = useState(false);
   const [studentDetails, setStudentDetails] = useState<any>(null);
   const [loadingStudent, setLoadingStudent] = useState(false);
   const [showStudentModal, setShowStudentModal] = useState(false);
@@ -113,6 +136,63 @@ export default function AdminDashboard() {
     (s.college || "").toLowerCase().includes(searchQuery.toLowerCase())
   );
   
+  const allFilteredSelected = filteredStudents.length > 0 && filteredStudents.every(s => selectedStudentIds.has(s.id));
+
+  const toggleSelectAllStudents = () => {
+    setSelectedStudentIds(prev => {
+      const next = new Set(prev);
+      if (allFilteredSelected) filteredStudents.forEach(s => next.delete(s.id));
+      else filteredStudents.forEach(s => next.add(s.id));
+      return next;
+    });
+  };
+
+  const toggleStudentSelected = (id: number) => {
+    setSelectedStudentIds(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  };
+
+  // Mark students as paid until a date, or take paid access away.
+  const updateStudentPlan = async (ids: number[], action: "paid" | "free") => {
+    if (ids.length === 0) return;
+    if (action === "paid" && !paidUntil) {
+      alert("Pick an end date first.");
+      return;
+    }
+    const who = ids.length === 1 ? "this student" : `${ids.length} students`;
+    const question = action === "paid"
+      ? `Give ${who} full access until ${fmtIST(paidUntil + "T12:00:00+05:30")}?`
+      : `Remove paid access for ${who}? They will be locked again (unless still in their free week).`;
+    if (!confirm(question)) return;
+    setPlanBusy(true);
+    try {
+      const token = localStorage.getItem("token");
+      const res = await fetch(`/api/v1/admin/students/plan`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ student_ids: ids, action, paid_until: action === "paid" ? paidUntil : null }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        alert(data.detail || "Could not update the plan.");
+        return;
+      }
+      setSelectedStudentIds(new Set());
+      await fetchData(true);
+      if (showStudentModal && studentDetails && ids.includes(studentDetails.id)) {
+        handleStudentClick(studentDetails.id);
+      }
+    } catch (e) {
+      console.error(e);
+      alert("Could not update the plan.");
+    } finally {
+      setPlanBusy(false);
+    }
+  };
+
   const filteredJobs = jobs.filter(j => 
     j.title.toLowerCase().includes(searchQuery.toLowerCase()) || 
     (j.company_name || "").toLowerCase().includes(searchQuery.toLowerCase())
@@ -612,19 +692,68 @@ export default function AdminDashboard() {
             {/* Students Tab */}
             {activeTab === "students" && (
               <div className="overflow-x-auto">
+                <div className="p-4 bg-white border-b border-slate-100 flex flex-wrap items-center gap-3">
+                  <span className="text-sm font-bold text-slate-700">
+                    {selectedStudentIds.size > 0 ? `${selectedStudentIds.size} selected` : "Select students to change their plan"}
+                  </span>
+                  <div className="flex items-center gap-2 ml-auto">
+                    <label className="text-sm text-slate-500" htmlFor="paid-until">Paid until</label>
+                    <input
+                      id="paid-until"
+                      type="date"
+                      min={istDatePlus(0)}
+                      value={paidUntil}
+                      onChange={e => setPaidUntil(e.target.value)}
+                      className="px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-imperial outline-none"
+                    />
+                    <button
+                      disabled={selectedStudentIds.size === 0 || planBusy}
+                      onClick={() => updateStudentPlan(Array.from(selectedStudentIds), "paid")}
+                      className="text-sm bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-4 py-2 rounded-xl transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+                    >
+                      Mark as paid
+                    </button>
+                    <button
+                      disabled={selectedStudentIds.size === 0 || planBusy}
+                      onClick={() => updateStudentPlan(Array.from(selectedStudentIds), "free")}
+                      className="text-sm bg-white hover:bg-slate-50 text-slate-600 border border-slate-200 font-bold px-4 py-2 rounded-xl transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+                    >
+                      Remove paid
+                    </button>
+                  </div>
+                </div>
                 <table className="w-full text-left border-collapse">
                   <thead className="bg-white text-slate-400 text-xs uppercase tracking-wider border-b border-slate-100">
                     <tr>
+                      <th className="pl-6 py-5 w-10">
+                        <input
+                          type="checkbox"
+                          aria-label="Select all students"
+                          checked={allFilteredSelected}
+                          onChange={toggleSelectAllStudents}
+                          className="w-4 h-4 accent-imperial cursor-pointer"
+                        />
+                      </th>
                       <th className="px-6 py-5 font-bold">Student Name</th>
                       <th className="px-6 py-5 font-bold">Email</th>
                       <th className="px-6 py-5 font-bold">College</th>
+                      <th className="px-6 py-5 font-bold">Plan</th>
                       <th className="px-6 py-5 font-bold text-right">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {filteredStudents.length === 0 && <tr><td colSpan={4} className="text-center py-8 text-slate-500">No students found</td></tr>}
+                    {filteredStudents.length === 0 && <tr><td colSpan={6} className="text-center py-8 text-slate-500">No students found</td></tr>}
                     {filteredStudents.map(student => (
-                      <tr key={student.id} onClick={() => handleStudentClick(student.id)} className="hover:bg-slate-50 transition-colors group cursor-pointer">
+                      <tr key={student.id} onClick={() => handleStudentClick(student.id)} className={`hover:bg-slate-50 transition-colors group cursor-pointer ${selectedStudentIds.has(student.id) ? "bg-blue-50/50" : ""}`}>
+                        <td className="pl-6 py-4" onClick={(e) => e.stopPropagation()}>
+                          <input
+                            type="checkbox"
+                            aria-label={`Select ${student.name}`}
+                            checked={selectedStudentIds.has(student.id)}
+                            onChange={() => toggleStudentSelected(student.id)}
+                            className="w-4 h-4 accent-imperial cursor-pointer"
+                          />
+                        </td>
                         <td className="px-6 py-4 text-slate-900 font-bold flex items-center">
                           {student.profile_pic_url ? (
                             <img src={student.profile_pic_url} alt={student.name} className="w-8 h-8 rounded-full object-cover mr-3 border border-slate-200" />
@@ -637,6 +766,7 @@ export default function AdminDashboard() {
                         </td>
                         <td className="px-6 py-4 text-slate-500 font-medium">{student.email}</td>
                         <td className="px-6 py-4 text-slate-700">{student.college}</td>
+                        <td className="px-6 py-4"><PlanPill status={student.plan_status} paidUntil={student.paid_until} trialEnds={student.trial_ends_at} /></td>
                         <td className="px-6 py-4 text-right" onClick={(e) => e.stopPropagation()}>
                           <button 
                             onClick={() => handleDeleteStudent(student.id)}
@@ -809,6 +939,42 @@ export default function AdminDashboard() {
                       <p className="text-2xl font-black text-imperial">{studentDetails.applications_count}</p>
                     </div>
                   </div>
+
+                  {studentDetails.access && (
+                    <div>
+                      <h4 className="font-bold text-lg text-slate-800 mb-3">Plan</h4>
+                      <div className="rounded-xl p-4 border border-slate-100 bg-slate-50 space-y-4">
+                        <PlanPill status={studentDetails.access.status} paidUntil={studentDetails.access.paid_until} trialEnds={studentDetails.access.trial_ends_at} />
+                        <div className="flex flex-wrap items-center gap-2">
+                          <label className="text-sm text-slate-500" htmlFor="paid-until-one">Paid until</label>
+                          <input
+                            id="paid-until-one"
+                            type="date"
+                            min={istDatePlus(0)}
+                            value={paidUntil}
+                            onChange={e => setPaidUntil(e.target.value)}
+                            className="px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-imperial outline-none bg-white"
+                          />
+                          <button
+                            disabled={planBusy}
+                            onClick={() => updateStudentPlan([studentDetails.id], "paid")}
+                            className="text-sm bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-4 py-2 rounded-xl transition-all disabled:opacity-40"
+                          >
+                            Mark as paid
+                          </button>
+                          {studentDetails.access.status === "paid" && (
+                            <button
+                              disabled={planBusy}
+                              onClick={() => updateStudentPlan([studentDetails.id], "free")}
+                              className="text-sm bg-white hover:bg-slate-50 text-slate-600 border border-slate-200 font-bold px-4 py-2 rounded-xl transition-all disabled:opacity-40"
+                            >
+                              Remove paid
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  )}
 
                   {studentDetails.usage && (
                     <div>

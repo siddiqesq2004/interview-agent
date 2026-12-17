@@ -2,6 +2,7 @@
 import { useEffect, useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { UploadCloud, FileText, CheckCircle2, AlertCircle } from "lucide-react";
+import { PlanAccess, LockedCard, isLocked } from "@/components/PlanLock";
 
 interface Job {
   id: number;
@@ -19,6 +20,7 @@ interface Student {
   college: string;
   degree: string;
   profile_pic_url?: string | null;
+  access?: PlanAccess;
 }
 
 interface ResumeAnalysis {
@@ -90,6 +92,8 @@ interface DailyPlan {
 export default function StudentDashboard() {
   const router = useRouter();
   const [student, setStudent] = useState<Student | null>(null);
+  const jobsLocked = isLocked(student?.access, "jobs");
+  const mockLocked = isLocked(student?.access, "mock_interviews");
   const [recommendedJobs, setRecommendedJobs] = useState<Job[]>([]);
   const [latestResume, setLatestResume] = useState<LatestResume | null>(null);
   const [interviews, setInterviews] = useState<InterviewRecord[]>([]);
@@ -507,13 +511,14 @@ export default function StudentDashboard() {
                 <div className="flex space-x-3">
                   <button 
                     onClick={handleResumeMockInterview}
-                    disabled={applyingJobId === -1}
+                    disabled={applyingJobId === -1 || mockLocked}
+                    title={mockLocked ? "Mock interviews are part of the paid plan" : undefined}
                     className="text-sm font-medium bg-imperial text-white px-4 py-2 rounded-lg hover:bg-blue-800 transition-all flex items-center shadow-sm disabled:opacity-50"
                   >
                     {applyingJobId === -1 ? (
                       <span className="flex items-center"><div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin mr-2"></div> Starting...</span>
                     ) : (
-                      "Practice AI Interview (Resume Only)"
+                      mockLocked ? "AI Interview (Paid plan)" : "Practice AI Interview (Resume Only)"
                     )}
                   </button>
                   <button 
@@ -726,6 +731,9 @@ export default function StudentDashboard() {
       </div>
 
       {/* Recommended Jobs */}
+          {jobsLocked ? (
+            <LockedCard title="Recommended Matches" />
+          ) : (
           <div className="bg-white border border-slate-200 rounded-2xl p-8 shadow-sm">
             <div className="flex justify-between items-center mb-6">
               <h2 className="text-xl font-bold flex items-center space-x-2 text-slate-800">
@@ -802,6 +810,7 @@ export default function StudentDashboard() {
               </div>
             )}
           </div>
+          )}
 
       {/* Past Interviews */}
           {interviews.length > 0 && (

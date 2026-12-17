@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from app.api import deps
+from app.services import plan
 from app.models.user import User
 from app.models.all_models import Student, Job, Application, ApplicationStatus
 from pydantic import BaseModel
@@ -22,7 +23,8 @@ def get_student_profile(
         "name": student.name,
         "college": student.college,
         "profile_pic_url": current_user.profile_pic_url,
-        "email": current_user.email
+        "email": current_user.email,
+        "access": plan.get_access(student),
     }
 
 @router.get("/resumes/latest")
@@ -54,7 +56,7 @@ def get_latest_resume(
         "analysis": analysis_data
     }
 
-@router.get("/recommended-jobs")
+@router.get("/recommended-jobs", dependencies=[Depends(plan.require("jobs"))])
 def get_recommended_jobs(
     db: Session = Depends(deps.get_db),
     current_user: User = Depends(deps.get_current_active_student)
@@ -113,7 +115,7 @@ def get_recommended_jobs(
     results.sort(key=lambda x: x["match_score"], reverse=True)
     return results[:10]
 
-@router.get("/jobs")
+@router.get("/jobs", dependencies=[Depends(plan.require("jobs"))])
 def get_all_active_jobs(
     db: Session = Depends(deps.get_db),
     current_user: User = Depends(deps.get_current_active_student)
@@ -190,7 +192,7 @@ def get_all_active_jobs(
     results.sort(key=lambda x: x["match_score"], reverse=True)
     return results
 
-@router.get("/applications")
+@router.get("/applications", dependencies=[Depends(plan.require("applications"))])
 def get_student_applications(
     db: Session = Depends(deps.get_db),
     current_user: User = Depends(deps.get_current_active_student)
@@ -223,7 +225,7 @@ def get_student_applications(
         })
     return results
 
-@router.get("/mock-interviews")
+@router.get("/mock-interviews", dependencies=[Depends(plan.require("mock_interviews"))])
 def get_student_mock_interviews(
     db: Session = Depends(deps.get_db),
     current_user: User = Depends(deps.get_current_active_student)
@@ -284,7 +286,7 @@ def get_student_mock_interviews(
         })
     return results
 
-@router.post("/jobs/{job_id}/apply")
+@router.post("/jobs/{job_id}/apply", dependencies=[Depends(plan.require("jobs"))])
 def apply_to_job(
     job_id: int,
     app_in: ApplicationCreate,
@@ -324,7 +326,7 @@ import PyPDF2
 import io
 from app.worker.tasks import analyze_resume
 
-@router.post("/resumes/upload")
+@router.post("/resumes/upload", dependencies=[Depends(plan.require("daily_prep"))])
 def upload_resume(
     file: UploadFile = File(...),
     db: Session = Depends(deps.get_db),
@@ -389,7 +391,7 @@ def upload_resume(
     return {"message": "Resume uploaded successfully, AI analysis started", "resume_id": resume.id}
 
 from app.models.all_models import Interview
-@router.get("/interviews")
+@router.get("/interviews", dependencies=[Depends(plan.require("mock_interviews"))])
 def get_student_interviews(
     db: Session = Depends(deps.get_db),
     current_user: User = Depends(deps.get_current_active_student)

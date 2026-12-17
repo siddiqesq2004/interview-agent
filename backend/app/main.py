@@ -34,6 +34,21 @@ try:
 except Exception as e:
     print(f"Migration error (safe to ignore if column exists): {e}")
 
+# Free trial / paid plan columns. Existing students get a trial that ends
+# FREE_TRIAL_DAYS after they signed up.
+try:
+    with engine.begin() as conn:
+        conn.execute(text("SELECT pg_advisory_xact_lock(724501)"))
+        conn.execute(text("ALTER TABLE students ADD COLUMN IF NOT EXISTS plan VARCHAR NOT NULL DEFAULT 'free';"))
+        conn.execute(text("ALTER TABLE students ADD COLUMN IF NOT EXISTS trial_ends_at TIMESTAMP;"))
+        conn.execute(text("ALTER TABLE students ADD COLUMN IF NOT EXISTS paid_until TIMESTAMP;"))
+        conn.execute(
+            text("UPDATE students SET trial_ends_at = COALESCE(created_at, NOW()) + make_interval(days => :d) WHERE trial_ends_at IS NULL"),
+            {"d": settings.FREE_TRIAL_DAYS},
+        )
+except Exception as e:
+    print(f"Migration error (safe to ignore if column exists): {e}")
+
 # Indexes keep student pages fast as the tables grow to many thousands of rows.
 for _stmt in _INDEXES:
     try:

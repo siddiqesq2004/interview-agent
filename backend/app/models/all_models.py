@@ -77,6 +77,10 @@ class Student(Base):
     last_active_date = Column(DateTime, nullable=True)
     total_points = Column(Integer, default=0)
     created_at = Column(DateTime, default=datetime.utcnow)
+    # Plan: "free" (7-day trial, then locked) or "paid" until paid_until.
+    plan = Column(String, default="free", nullable=False, server_default="free")
+    trial_ends_at = Column(DateTime, nullable=True)
+    paid_until = Column(DateTime, nullable=True)
     
     user = relationship("User", backref="student_profile")
     resumes = relationship("Resume", back_populates="student")

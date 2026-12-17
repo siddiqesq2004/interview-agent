@@ -4,6 +4,7 @@ from datetime import datetime, date, timedelta
 from typing import List, Dict
 
 from app.api import deps
+from app.services import plan
 from app.models.user import User
 from app.models.all_models import Student
 
@@ -59,7 +60,7 @@ def record_activity(
         "points_earned": 10
     }
 
-@router.get("/leaderboard")
+@router.get("/leaderboard", dependencies=[Depends(plan.require("leaderboard"))])
 def get_leaderboard(
     db: Session = Depends(deps.get_db),
     current_user: User = Depends(deps.get_current_active_student)
