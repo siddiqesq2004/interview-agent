@@ -453,3 +453,70 @@ def get_my_usage(
     if not student:
         raise HTTPException(status_code=404, detail="Student profile not found")
     return usage.get_usage(db, student.id)
+
+
+class EmailPreferences(BaseModel):
+    job_emails: bool
+
+
+@router.get("/me/email-preferences")
+def get_email_preferences(
+    db: Session = Depends(deps.get_db),
+    current_user: User = Depends(deps.get_current_active_student)
+):
+    student = db.query(Student).filter(Student.user_id == current_user.id).first()
+    if not student:
+        raise HTTPException(status_code=404, detail="Student profile not found")
+    return {"job_emails": bool(student.job_emails)}
+
+
+@router.put("/me/email-preferences")
+def update_email_preferences(
+    prefs: EmailPreferences,
+    db: Session = Depends(deps.get_db),
+    current_user: User = Depends(deps.get_current_active_student)
+):
+    student = db.query(Student).filter(Student.user_id == current_user.id).first()
+    if not student:
+        raise HTTPException(status_code=404, detail="Student profile not found")
+    student.job_emails = prefs.job_emails
+    db.commit()
+    return {"job_emails": bool(student.job_emails)}
+
+
+def _unsubscribe(db: Session, u: int, t: str) -> bool:
+    from app.services import job_emails
+    if not job_emails.check_unsubscribe_token(u, t):
+        return False
+    student = db.query(Student).filter(Student.id == u).first()
+    if not student:
+        return False
+    student.job_emails = False
+    db.commit()
+    return True
+
+
+def _unsubscribe_page(ok: bool):
+    from fastapi.responses import HTMLResponse
+    msg = ("You're unsubscribed from Interview Agent job emails. You can turn them back on anytime in Settings."
+           if ok else "This unsubscribe link isn't valid. You can turn job emails off in Settings.")
+    return HTMLResponse(
+        f"""<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width, initial-scale=1">
+        <title>Interview Agent</title></head>
+        <body style="font-family:Arial,sans-serif;background:#f1f5f9;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;">
+        <div style="background:#fff;padding:32px;border-radius:12px;max-width:420px;text-align:center;box-shadow:0 2px 8px rgba(0,0,0,.06);">
+        <h2 style="color:#1B3B5C;margin-top:0;">Interview Agent</h2><p style="color:#374151;">{msg}</p></div></body></html>""",
+        status_code=200 if ok else 400,
+    )
+
+
+@router.get("/email/unsubscribe")
+def unsubscribe_from_job_emails_link(u: int, t: str, db: Session = Depends(deps.get_db)):
+    """Unsubscribe link in job emails (no login needed)."""
+    return _unsubscribe_page(_unsubscribe(db, u, t))
+
+
+@router.post("/email/unsubscribe")
+def unsubscribe_from_job_emails_one_click(u: int, t: str, db: Session = Depends(deps.get_db)):
+    """One-click unsubscribe (List-Unsubscribe-Post) used by Gmail and Yahoo."""
+    return _unsubscribe_page(_unsubscribe(db, u, t))

@@ -42,6 +42,7 @@ try:
         conn.execute(text("ALTER TABLE students ADD COLUMN IF NOT EXISTS plan VARCHAR NOT NULL DEFAULT 'free';"))
         conn.execute(text("ALTER TABLE students ADD COLUMN IF NOT EXISTS trial_ends_at TIMESTAMP;"))
         conn.execute(text("ALTER TABLE students ADD COLUMN IF NOT EXISTS paid_until TIMESTAMP;"))
+        conn.execute(text("ALTER TABLE students ADD COLUMN IF NOT EXISTS job_emails BOOLEAN NOT NULL DEFAULT TRUE;"))
         conn.execute(
             text("UPDATE students SET trial_ends_at = COALESCE(created_at, NOW()) + make_interval(days => :d) WHERE trial_ends_at IS NULL"),
             {"d": settings.FREE_TRIAL_DAYS},

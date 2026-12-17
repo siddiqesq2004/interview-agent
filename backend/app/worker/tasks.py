@@ -562,7 +562,7 @@ def sync_external_jobs():
     finally:
         db.close()
 
-from app.utils.email import send_status_update_email, send_job_recommendations_email
+from app.utils.email import send_status_update_email
 from app.models.user import User
 
 @celery_app.task(name="app.worker.tasks.send_status_email_task", rate_limit='10/m')
@@ -593,72 +593,14 @@ def send_status_email_task(app_id: int, new_status: str):
 
 @celery_app.task(name="app.worker.tasks.send_weekly_job_recommendations")
 def send_weekly_job_recommendations():
+    """Mon/Wed/Fri job emails: resume matches for paid students, new openings
+    for free-week and expired students. See app/services/job_emails.py."""
+    from app.services import job_emails
     db = SessionLocal()
-    import json
     try:
-        from app.models.all_models import Student, Job, Resume
-        # Get all students
-        students = db.query(Student).all()
-        jobs = db.query(Job).filter(Job.is_active == True).all()
-        
-        for student in students:
-            user = db.query(User).filter(User.id == student.user_id).first()
-            resume = db.query(Resume).filter(Resume.student_id == student.id).order_by(Resume.created_at.desc()).first()
-            
-            if not resume or not user:
-                continue
-                
-            base_score = resume.overall_score
-            candidate_skills = []
-            if resume.ai_analysis_json:
-                try:
-                    data = json.loads(resume.ai_analysis_json)
-                    candidate_skills = [s.lower() for s in data.get("strengths", [])]
-                except:
-                    pass
-            
-            if not candidate_skills:
-                continue
-                
-            results = []
-            for job in jobs:
-                job_skills = set()
-                if job.title:
-                    job_skills.update([w.lower() for w in job.title.split()])
-                if job.skills:
-                    job_skills.update([w.lower().strip() for w in job.skills.split(",")])
-                    
-                overlap = 0
-                for s in candidate_skills:
-                    if any(s in js or js in s for js in job_skills):
-                        overlap += 1
-                        
-                match_score = int((overlap / len(candidate_skills)) * 50) + int(base_score * 0.5)
-                match_score = max(0, min(99, match_score))
-                
-                if match_score > 50:
-                    clean_desc = job.description
-                    if job.source == 'JSearch' and clean_desc.startswith('**Company:**'):
-                        parts = clean_desc.split('\n\n', 1)
-                        if len(parts) > 1:
-                            clean_desc = parts[1]
-                            
-                    results.append({
-                        "id": job.id,
-                        "title": job.title,
-                        "company_name": job.company.name if job.company else (job.description.split('\n')[0].replace('**Company:**', '').strip() if job.source == 'JSearch' else "Mock Interview"),
-                        "location": job.location,
-                        "match_score": match_score,
-                        "description": clean_desc,
-                        "external_link": job.external_link or "#"
-                    })
-            
-            results.sort(key=lambda x: x["match_score"], reverse=True)
-            top_jobs = results[:3] # Ensure only top 3 recommendations are sent
-            if top_jobs:
-                send_job_recommendations_email(user.email, student.name, top_jobs)
-                
+        return job_emails.run(db)
     except Exception as e:
-        print(f"Error sending job recommendations email: {e}")
+        print(f"Error sending job emails: {e}")
+        db.rollback()
     finally:
         db.close()
