@@ -41,6 +41,24 @@ class Settings(BaseSettings):
     SMTP_PASSWORD: str = ""
     FRONTEND_URL: str = "http://localhost:3000"
 
+    # --- Outgoing email ---
+    # Name and address students see. EMAIL_FROM_ADDRESS defaults to SMTP_USERNAME;
+    # set it when the SMTP login differs from the sender (e.g. Amazon SES, Brevo).
+    EMAIL_FROM_NAME: str = "Interview Agent"
+    EMAIL_FROM_ADDRESS: str = ""
+    EMAIL_REPLY_TO: str = ""
+    # Public site address used in email links (unsubscribe, upgrade, dashboard).
+    PUBLIC_SITE_URL: str = "https://interview-agent.rademics.ai"
+    # Job emails sent per rolling 24 hours. Hostinger mailboxes allow 1,000
+    # (Business Starter) or 3,000 (Standard/Premium) per day, counting OTP and
+    # password emails too, so keep headroom. Students not reached this run are
+    # first in line next run.
+    JOB_EMAILS_DAILY_LIMIT: int = 800
+    # Pause between emails, so the mail server never sees a burst.
+    JOB_EMAILS_SECONDS_BETWEEN: float = 1.5
+    # Emails sent over one SMTP connection before reconnecting.
+    JOB_EMAILS_PER_CONNECTION: int = 40
+
     # Per-student usage limits (resume-based and role-based interviews count together)
     INTERVIEW_WEEKLY_LIMIT: int = 2
     RESUME_ANALYSIS_MONTHLY_LIMIT: int = 4

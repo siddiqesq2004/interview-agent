@@ -81,6 +81,8 @@ class Student(Base):
     plan = Column(String, default="free", nullable=False, server_default="free")
     trial_ends_at = Column(DateTime, nullable=True)
     paid_until = Column(DateTime, nullable=True)
+    # Student's choice in Settings: "Email me about new jobs".
+    job_emails = Column(Boolean, default=True, nullable=False, server_default="true")
     
     user = relationship("User", backref="student_profile")
     resumes = relationship("Resume", back_populates="student")
@@ -230,3 +232,19 @@ class UsageEvent(Base):
     ref_id = Column(Integer, nullable=True, index=True)  # interviews.id or resumes.id
     status = Column(String, default="COUNTED", nullable=False)  # COUNTED, REFUNDED
     created_at = Column(DateTime, default=datetime.utcnow, index=True)
+
+
+class JobEmailSent(Base):
+    """One row per job included in a job email to a student.
+
+    Used so a student is never sent the same job twice, and to count how many
+    emails went out in the last 24 hours (mailbox sending limits). student_id
+    and job_id are not foreign keys, so deleting a student or job never fails.
+    """
+    __tablename__ = "job_emails_sent"
+
+    id = Column(Integer, primary_key=True, index=True)
+    student_id = Column(Integer, index=True, nullable=False)
+    job_id = Column(Integer, index=True, nullable=False)
+    kind = Column(String, nullable=False)  # MATCHES (paid) or NEW_OPENINGS (free / expired)
+    sent_at = Column(DateTime, default=datetime.utcnow, index=True, nullable=False)
