@@ -10,7 +10,7 @@ from app.models.all_models import Student
 
 router = APIRouter()
 
-@router.post("/record-activity")
+@router.post("/record-activity", dependencies=[Depends(plan.require("overview"))])
 def record_activity(
     db: Session = Depends(deps.get_db),
     current_user: User = Depends(deps.get_current_active_student)

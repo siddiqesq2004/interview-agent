@@ -4,7 +4,7 @@ import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { 
   ArrowLeft, User, CheckCircle2, Clock, XCircle, Search, 
-  Sparkles, ShieldAlert, ShieldCheck, Eye, X, Award, 
+  Puzzle, ScrollText, ShieldAlert, ShieldCheck, Eye, X, Award, 
   MessageSquare, Brain, Zap, MessageCircle, AlertTriangle, FileText
 } from "lucide-react";
 
@@ -494,7 +494,7 @@ export default function JobPipelinePage() {
 
                         <div className="bg-slate-50 border border-slate-200 p-4 rounded-2xl">
                           <div className="flex items-center space-x-2 text-amber-600 mb-1">
-                            <Sparkles className="w-4 h-4" />
+                            <Puzzle className="w-4 h-4" />
                             <span className="text-xs font-bold">Problem Solving</span>
                           </div>
                           <p className="text-2xl font-extrabold text-slate-900">{reportData.interview.evaluation?.problem_solving_score || 0}%</p>
@@ -508,7 +508,7 @@ export default function JobPipelinePage() {
                       {reportData.interview.evaluation?.executive_summary && (
                         <div className="bg-blue-50/50 border border-blue-100 rounded-2xl p-6">
                           <h4 className="font-bold text-slate-900 text-sm mb-2 flex items-center">
-                            <Sparkles className="w-4 h-4 text-imperial mr-2" />
+                            <ScrollText className="w-4 h-4 text-imperial mr-2" />
                             AI Executive Summary
                           </h4>
                           <p className="text-sm text-slate-700 leading-relaxed">
