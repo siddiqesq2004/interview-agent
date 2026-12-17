@@ -11,11 +11,10 @@ export type PlanAccess = {
 };
 
 // Which plan section each student page belongs to. During the free week only
-// Daily Prep is open; everything else needs the paid plan.
+// Daily Prep is open; everything listed here needs the paid plan.
+// My Profile and Settings are not listed, so they are always open.
 export const SECTION_BY_PATH: { prefix: string; section: string; name: string }[] = [
   { prefix: "/student/dashboard", section: "overview", name: "Overview" },
-  { prefix: "/student/profile", section: "profile", name: "My Profile" },
-  { prefix: "/student/settings", section: "settings", name: "Settings" },
   { prefix: "/student/jobs", section: "jobs", name: "Find Jobs" },
   { prefix: "/student/mock-interviews", section: "mock_interviews", name: "Mock Interviews" },
   { prefix: "/student/interviews", section: "mock_interviews", name: "Mock Interviews" },
