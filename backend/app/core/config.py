@@ -45,6 +45,9 @@ class Settings(BaseSettings):
     INTERVIEW_WEEKLY_LIMIT: int = 2
     RESUME_ANALYSIS_MONTHLY_LIMIT: int = 4
 
+    # Free trial length for new students (only Daily Prep is open during it).
+    FREE_TRIAL_DAYS: int = 7
+
     # --- Scaling ---
     # Database connections kept open by EACH backend/worker process (PgBouncer
     # multiplexes them onto a small number of real Postgres connections).

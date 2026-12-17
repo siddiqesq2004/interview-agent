@@ -4,6 +4,7 @@ from app.api import deps
 from app.models.user import User
 from app.models.all_models import Company, CompanyStatus, Student, Job, Application, Resume, Interview, InterviewQuestion
 from pydantic import BaseModel
+from typing import List, Optional
 
 router = APIRouter()
 
@@ -186,8 +187,55 @@ def list_students(
     db: Session = Depends(deps.get_db),
     current_user: User = Depends(deps.get_current_active_superuser)
 ):
+    from app.services import plan
     results = db.query(Student, User.email, User.profile_pic_url).join(User, Student.user_id == User.id).all()
-    return [{"id": s.Student.id, "name": s.Student.name, "email": s.email, "college": s.Student.college, "profile_pic_url": s.profile_pic_url} for s in results]
+    return [{
+        "id": s.Student.id, "name": s.Student.name, "email": s.email, "college": s.Student.college,
+        "profile_pic_url": s.profile_pic_url,
+        "plan_status": plan.status_of(s.Student),
+        "paid_until": s.Student.paid_until.isoformat() + "Z" if s.Student.paid_until else None,
+        "trial_ends_at": plan.trial_end(s.Student).isoformat() + "Z",
+    } for s in results]
+
+
+class PlanUpdate(BaseModel):
+    student_ids: List[int]
+    # "paid" needs paid_until (YYYY-MM-DD, access lasts through that day, India time).
+    # "free" removes paid access (the student falls back to trial or locked).
+    action: str
+    paid_until: Optional[str] = None
+
+
+@router.post("/students/plan")
+def update_students_plan(
+    body: PlanUpdate,
+    db: Session = Depends(deps.get_db),
+    current_user: User = Depends(deps.get_current_active_superuser)
+):
+    """Mark one or many students as paid until a date, or take paid access away."""
+    import datetime as _dt
+    if not body.student_ids:
+        raise HTTPException(status_code=400, detail="Select at least one student")
+    if body.action == "paid":
+        if not body.paid_until:
+            raise HTTPException(status_code=400, detail="Pick an end date for paid access")
+        try:
+            end_day = _dt.datetime.strptime(body.paid_until, "%Y-%m-%d")
+        except ValueError:
+            raise HTTPException(status_code=400, detail="End date must look like 2027-01-31")
+        # End of that day in India time (UTC+5:30), stored as naive UTC.
+        paid_until = end_day + _dt.timedelta(days=1) - _dt.timedelta(hours=5, minutes=30, seconds=1)
+        if paid_until <= _dt.datetime.utcnow():
+            raise HTTPException(status_code=400, detail="End date must be today or later")
+        values = {"plan": "paid", "paid_until": paid_until}
+    elif body.action == "free":
+        values = {"plan": "free", "paid_until": None}
+    else:
+        raise HTTPException(status_code=400, detail="Unknown action")
+
+    updated = db.query(Student).filter(Student.id.in_(body.student_ids)).update(values, synchronize_session=False)
+    db.commit()
+    return {"updated": updated}
 
 @router.delete("/students/{student_id}")
 def delete_student(
@@ -422,7 +470,13 @@ def get_student_details(
         "applications_count": len(apps),
         "interviews": interviews,
         "usage": _student_usage(db, student.id),
+        "access": _student_access(student),
     }
+
+
+def _student_access(student):
+    from app.services import plan
+    return plan.get_access(student)
 
 
 def _student_usage(db: Session, student_id: int):

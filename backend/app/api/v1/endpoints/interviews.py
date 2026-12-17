@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, WebSocket, WebSocketDisconnect, UploadFile, File
 from sqlalchemy.orm import Session
 from app.api import deps
+from app.services import plan
 from app.models.user import User
 from app.models.all_models import Interview, Application, InterviewQuestion, Resume, Student, Job, ApplicationStatus
 from pydantic import BaseModel
@@ -28,7 +29,7 @@ class ConnectionManager:
 
 manager = ConnectionManager()
 
-@router.post("/resume-mock/start")
+@router.post("/resume-mock/start", dependencies=[Depends(plan.require("mock_interviews"))])
 def start_resume_mock_interview(
     db: Session = Depends(deps.get_db),
     current_user: User = Depends(deps.get_current_active_student)
@@ -84,7 +85,7 @@ def start_resume_mock_interview(
     
     return {"interview_id": interview.id, "status": interview.status}
 
-@router.post("/{app_id}/start")
+@router.post("/{app_id}/start", dependencies=[Depends(plan.require("mock_interviews"))])
 def start_interview(
     app_id: int,
     restart: bool = False,
@@ -128,7 +129,7 @@ def start_interview(
         
     return {"interview_id": interview.id, "status": interview.status}
 
-@router.post("/{interview_id}/resume")
+@router.post("/{interview_id}/resume", dependencies=[Depends(plan.require("mock_interviews"))])
 def upload_interview_resume(
     interview_id: int,
     file: UploadFile = File(...),

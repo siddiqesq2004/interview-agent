@@ -1,4 +1,4 @@
-from datetime import timedelta
+from datetime import datetime, timedelta
 from fastapi import APIRouter, Depends, HTTPException, status, UploadFile, File
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
@@ -151,6 +151,8 @@ def register_student(
         user_id=user.id,
         name=student_in.name,
         college=student_in.college,
+        plan="free",
+        trial_ends_at=datetime.utcnow() + timedelta(days=settings.FREE_TRIAL_DAYS),
     )
     db.add(student)
     db.commit()
