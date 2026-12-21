@@ -1,19 +1,20 @@
 "use client";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
-import MathCaptcha from "@/components/MathCaptcha";
+import Turnstile, { type TurnstileHandle } from "@/components/Turnstile";
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
-  const [isCaptchaValid, setIsCaptchaValid] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState("");
+  const turnstileRef = useRef<TurnstileHandle>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!isCaptchaValid) {
-      setError("Please solve the security check correctly.");
+    if (!turnstileToken) {
+      setError("Please complete the security check.");
       return;
     }
     setLoading(true);
@@ -25,6 +26,7 @@ export default function ForgotPasswordPage() {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
+          "X-Turnstile-Token": turnstileToken,
         },
         body: JSON.stringify({ email }),
       });
@@ -43,6 +45,8 @@ export default function ForgotPasswordPage() {
       }
     } finally {
       setLoading(false);
+      // Each check works once, so get a fresh one in case they send again.
+      turnstileRef.current?.reset();
     }
   };
 
@@ -77,12 +81,12 @@ export default function ForgotPasswordPage() {
           </div>
           
           <div className="mt-4">
-            <MathCaptcha onValidate={setIsCaptchaValid} />
+            <Turnstile ref={turnstileRef} onToken={setTurnstileToken} />
           </div>
 
           <button
             type="submit"
-            disabled={loading || !isCaptchaValid}
+            disabled={loading || !turnstileToken}
             className="w-full bg-imperial hover:bg-imperial/90 text-white font-semibold py-2.5 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed mt-2"
           >
             {loading ? "Sending..." : "Send Reset Link"}

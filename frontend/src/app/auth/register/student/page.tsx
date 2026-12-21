@@ -1,10 +1,10 @@
 "use client";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Eye, EyeOff } from "lucide-react";
 
-import MathCaptcha from "@/components/MathCaptcha";
+import Turnstile, { type TurnstileHandle } from "@/components/Turnstile";
 
 export default function StudentRegisterPage() {
   const router = useRouter();
@@ -19,7 +19,8 @@ export default function StudentRegisterPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [isCaptchaValid, setIsCaptchaValid] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState("");
+  const turnstileRef = useRef<TurnstileHandle>(null);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
@@ -27,8 +28,8 @@ export default function StudentRegisterPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!isCaptchaValid) {
-      setError("Please solve the security check correctly.");
+    if (!turnstileToken) {
+      setError("Please complete the security check.");
       return;
     }
     setLoading(true);
@@ -39,6 +40,7 @@ export default function StudentRegisterPage() {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
+          "X-Turnstile-Token": turnstileToken,
         },
         body: JSON.stringify(formData),
       });
@@ -55,6 +57,7 @@ export default function StudentRegisterPage() {
       } else {
         setError("Registration failed");
       }
+      turnstileRef.current?.reset();
     } finally {
       setLoading(false);
     }
@@ -138,7 +141,7 @@ export default function StudentRegisterPage() {
             </div>
             
             <div className="mt-4">
-              <MathCaptcha onValidate={setIsCaptchaValid} />
+              <Turnstile ref={turnstileRef} onToken={setTurnstileToken} />
             </div>
 
             <div className="mt-4">
@@ -150,7 +153,7 @@ export default function StudentRegisterPage() {
               </label>
             </div>
             
-            <button type="submit" disabled={loading || !isCaptchaValid} className="w-full bg-imperial hover:bg-imperial/90 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold py-2.5 rounded-lg transition-colors mt-6">
+            <button type="submit" disabled={loading || !turnstileToken} className="w-full bg-imperial hover:bg-imperial/90 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold py-2.5 rounded-lg transition-colors mt-6">
               {loading ? "Processing..." : "Start Free Trial"}
             </button>
 

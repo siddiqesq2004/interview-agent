@@ -12,6 +12,7 @@ from pydantic import BaseModel, EmailStr
 import random
 import uuid
 import redis
+from app.services.turnstile import require_turnstile
 from app.worker.email_tasks import send_verification_email, send_password_reset_email
 
 redis_client = redis.from_url(settings.REDIS_URL, decode_responses=True)
@@ -46,7 +47,7 @@ class ResetPassword(BaseModel):
     token: str
     new_password: str
 
-@router.post("/login", response_model=Token)
+@router.post("/login", response_model=Token, dependencies=[Depends(require_turnstile)])
 def login_access_token(
     db: Session = Depends(deps.get_db),
     form_data: OAuth2PasswordRequestForm = Depends()
@@ -100,7 +101,7 @@ def upload_profile_picture(
     
     return {"message": "Profile picture updated successfully", "url": relative_url}
 
-@router.post("/register/company")
+@router.post("/register/company", dependencies=[Depends(require_turnstile)])
 def register_company(
     company_in: CompanyRegister,
     db: Session = Depends(deps.get_db)
@@ -129,7 +130,7 @@ def register_company(
     
     return {"message": "Company registered successfully. Pending Admin Approval."}
 
-@router.post("/register/student")
+@router.post("/register/student", dependencies=[Depends(require_turnstile)])
 def register_student(
     student_in: StudentRegister,
     db: Session = Depends(deps.get_db)
@@ -190,7 +191,7 @@ def verify_email(
     )
     return {"access_token": access_token, "token_type": "bearer"}
 
-@router.post("/forgot-password")
+@router.post("/forgot-password", dependencies=[Depends(require_turnstile)])
 def forgot_password(
     data: ForgotPassword,
     db: Session = Depends(deps.get_db)

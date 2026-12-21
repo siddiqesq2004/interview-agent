@@ -41,6 +41,11 @@ class Settings(BaseSettings):
     SMTP_PASSWORD: str = ""
     FRONTEND_URL: str = "http://localhost:3000"
 
+    # Cloudflare Turnstile (bot check on sign-in, register, forgot password).
+    # Set the secret in the server .env; while empty the check is skipped.
+    TURNSTILE_SECRET_KEY: str = ""
+    TURNSTILE_TIMEOUT_SECONDS: float = 8.0
+
     # --- Outgoing email ---
     # Name and address students see. EMAIL_FROM_ADDRESS defaults to SMTP_USERNAME;
     # set it when the SMTP login differs from the sender (e.g. Amazon SES, Brevo).

@@ -1,9 +1,10 @@
 "use client";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Eye, EyeOff } from "lucide-react";
 import { Suspense } from "react";
+import Turnstile, { type TurnstileHandle } from "@/components/Turnstile";
 
 function LoginContent() {
   const [email, setEmail] = useState("");
@@ -11,6 +12,8 @@ function LoginContent() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState("");
+  const turnstileRef = useRef<TurnstileHandle>(null);
   const router = useRouter();
   const searchParams = useSearchParams();
   const resetSuccess = searchParams.get("reset") === "success";
@@ -18,6 +21,10 @@ function LoginContent() {
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!turnstileToken) {
+      setError("Please complete the security check.");
+      return;
+    }
     setLoading(true);
     setError("");
 
@@ -26,6 +33,7 @@ function LoginContent() {
         method: "POST",
         headers: {
           "Content-Type": "application/x-www-form-urlencoded",
+          "X-Turnstile-Token": turnstileToken,
         },
         body: new URLSearchParams({ username: email, password }),
       });
@@ -51,6 +59,8 @@ function LoginContent() {
       } else {
         setError("An error occurred");
       }
+      // Each check works once, so get a fresh one for the next try.
+      turnstileRef.current?.reset();
     } finally {
       setLoading(false);
     }
@@ -110,10 +120,12 @@ function LoginContent() {
               </Link>
             </div>
           </div>
-          
+
+          <Turnstile ref={turnstileRef} onToken={setTurnstileToken} />
+
           <button
             type="submit"
-            disabled={loading}
+            disabled={loading || !turnstileToken}
             className="w-full bg-imperial hover:bg-imperial/90 text-white font-semibold py-2.5 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed mt-2"
           >
             {loading ? "Signing in..." : "Sign In"}
