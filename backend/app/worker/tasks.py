@@ -10,7 +10,7 @@ def analyze_resume(resume_id: int):
         resume = db.query(Resume).filter(Resume.id == resume_id).first()
         if resume:
             from app.core.config import settings
-            import requests
+            from app.services import claude_api
             import json
 
             api_key = settings.CLAUDE_API_KEY
@@ -23,12 +23,6 @@ def analyze_resume(resume_id: int):
                 db.commit()
                 return
 
-            headers = {
-                "x-api-key": api_key,
-                "anthropic-version": "2023-06-01",
-                "content-type": "application/json"
-            }
-            
             system_prompt = """You are an expert technical recruiter AI. Analyze the candidate's resume and strictly output ONLY valid JSON without any markdown wrapping.
 The JSON must perfectly match this schema:
 {
@@ -43,7 +37,7 @@ The JSON must perfectly match this schema:
             payload = {
                 "model": "claude-haiku-4-5-20251001",
                 "system": system_prompt,
-                "max_tokens": 1024,
+                "max_tokens": 2048,
                 "messages": [
                     {
                         "role": "user",
@@ -53,28 +47,8 @@ The JSON must perfectly match this schema:
             }
 
             try:
-                response = requests.post(
-                    "https://api.anthropic.com/v1/messages",
-                    headers=headers,
-                    json=payload,
-                    timeout=30
-                )
-                response.raise_for_status()
-                data = response.json()
-                
-                result_text = data["content"][0]["text"].strip()
-                
-                # Strip markdown code blocks if the model ignored instructions
-                if result_text.startswith("```json"):
-                    result_text = result_text[7:]
-                if result_text.startswith("```"):
-                    result_text = result_text[3:]
-                if result_text.endswith("```"):
-                    result_text = result_text[:-3]
-                result_text = result_text.strip()
-                
-                parsed_json = json.loads(result_text)
-                
+                parsed_json = claude_api.ask_json(api_key, payload, "Resume scoring", claude_api.require_score)
+
                 resume.overall_score = float(parsed_json.get("overall_score", 0))
                 resume.ai_analysis_json = json.dumps(parsed_json)
                 
@@ -218,7 +192,7 @@ def evaluate_interview(interview_id: int):
         questions = db.query(InterviewQuestion).filter(InterviewQuestion.interview_id == interview_id).order_by(InterviewQuestion.question_number).all()
         
         from app.core.config import settings
-        import requests
+        from app.services import claude_api
         import json
 
         api_key = settings.CLAUDE_API_KEY
@@ -314,41 +288,21 @@ INTERVIEW TRANSCRIPT:
         payload = {
             "model": "claude-haiku-4-5-20251001",
             "system": system_prompt,
-            "max_tokens": 2048,
+            "max_tokens": 8192,
             "messages": [
                 {"role": "user", "content": user_content}
             ]
         }
 
-        headers = {
-            "x-api-key": api_key,
-            "anthropic-version": "2023-06-01",
-            "content-type": "application/json"
-        }
-
-        response = requests.post(
-            "https://api.anthropic.com/v1/messages",
-            headers=headers,
-            json=payload,
-            timeout=60
+        # Release the database connection while waiting for Claude.
+        db.commit()
+        # Nobody is watching a timer here, and without a report the interview is
+        # wasted, so keep trying for several minutes.
+        parsed_eval = claude_api.ask_json(
+            api_key, payload, "Interview report", claude_api.require_score,
+            timeout=120, max_attempts=8, retry_window_seconds=600,
         )
-        response.raise_for_status()
-        data = response.json()
-        
-        result_text = data["content"][0]["text"].strip()
-        if "```json" in result_text:
-            result_text = result_text.split("```json")[1].split("```")[0].strip()
-        elif "```" in result_text:
-            result_text = result_text.split("```")[1].strip()
-            
-        # Extract exact JSON object boundaries
-        start_idx = result_text.find('{')
-        end_idx = result_text.rfind('}')
-        if start_idx != -1 and end_idx != -1 and end_idx >= start_idx:
-            result_text = result_text[start_idx:end_idx + 1]
-            
-        parsed_eval = json.loads(result_text)
-        
+
         # Merge evaluation report with existing report_json (which may contain snapshots/proctoring)
         existing_report = {}
         if interview.report_json:
