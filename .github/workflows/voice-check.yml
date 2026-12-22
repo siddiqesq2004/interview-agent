@@ -1,0 +1,32 @@
+name: Voice engine check (read-only, temporary)
+on:
+  push:
+    branches: [claude/project-thread-4sznzu]
+permissions: {}
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USERNAME }}
+          password: ${{ secrets.VPS_PASSWORD }}
+          port: 22
+          command_timeout: 3m
+          script: |
+            # Reads state only. Task lines are dropped: they can hold spoken answers.
+            docker inspect speech_worker -f 'state={{.State.Status}} restarts={{.RestartCount}} oom={{.State.OOMKilled}} started={{.State.StartedAt}}'
+            echo "--- ready flag ttl / queue length"
+            docker exec redis_cache redis-cli ttl speech:ready
+            docker exec redis_cache redis-cli llen speech
+            echo "--- memory, load"
+            free -m; uptime
+            docker stats --no-stream --format '{{.Name}} cpu={{.CPUPerc}} mem={{.MemUsage}}' speech_worker
+            echo "--- processes"
+            docker top speech_worker -eo pid,etimes,time,rss,comm
+            echo "--- model cache"
+            docker exec speech_worker sh -c 'du -sh /root/.cache/* 2>/dev/null; ls /root/.cache/huggingface/hub 2>/dev/null'
+            echo "--- startup messages"
+            docker logs speech_worker 2>&1 | grep -viE 'Task |succeeded|received|transcri|TTS' | cut -c1-300 | tail -n 90
