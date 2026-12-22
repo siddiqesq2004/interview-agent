@@ -85,7 +85,7 @@ export default function StudentApplications() {
         return {
           badge: "Interview Completed",
           badgeClass: "bg-blue-50 text-blue-700 border-blue-200",
-          message: "Our recruiting team is reviewing your profile and analyzing your interview answers.",
+          message: "Your interview has been submitted. The company can now review your profile and answers.",
           icon: Clock
         };
       case "HIRED":

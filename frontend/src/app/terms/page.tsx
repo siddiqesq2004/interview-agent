@@ -1,14 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import LegalPage, { Section } from "@/components/landing/LegalPage";
+import LegalPage, { Grievances, Section } from "@/components/landing/LegalPage";
 import { BUSINESS } from "@/components/landing/legal";
 
 export const metadata: Metadata = {
   title: "Terms and conditions · Interview Agent",
   description: "The rules for using Interview Agent.",
 };
-
-const mail = <a href={`mailto:${BUSINESS.email}`}>{BUSINESS.email}</a>;
 
 export default function TermsPage() {
   return (
@@ -47,12 +45,22 @@ export default function TermsPage() {
         </p>
       </Section>
 
+      <Section title="Company accounts">
+        <p>If you register a company, you confirm that you are allowed to act for it. Use candidates&apos; data only to assess them for the role they applied for, keep it confidential, and follow the law on hiring and personal data.</p>
+      </Section>
+
       <Section title="Acceptable use">
         <p>Do not misuse the service: no fake accounts, scraping, attempts to break security, uploading harmful files, or using it to break the law.</p>
       </Section>
 
       <Section title="Fees">
-        <p>{BUSINESS.product} is currently free for students. If we introduce paid plans, we will publish the prices and the <Link href="/refunds">refund policy</Link> first, and you will not be charged unless you choose a paid plan.</p>
+        <ul>
+          <li><strong>Free week:</strong> new students get 7 days free, with Daily Prep, My Profile and Settings open. After that, Daily Prep is locked until you are on a paid plan.</li>
+          <li><strong>Paid plan:</strong> opens every section until the end date shown in your account. We tell you the price before you pay, and you pay by UPI or bank transfer. Access starts once we confirm the payment.</li>
+          <li><strong>No automatic renewal:</strong> we do not store payment methods or charge you automatically. When a paid plan ends, it stops unless you choose to pay again.</li>
+          <li><strong>Usage limits:</strong> interviews and resume scoring have weekly and monthly limits, shown on your dashboard.</li>
+        </ul>
+        <p>Refunds are covered by the <Link href="/refunds">refund policy</Link>.</p>
       </Section>
 
       <Section title="Availability and changes">
@@ -60,7 +68,7 @@ export default function TermsPage() {
       </Section>
 
       <Section title="Closing your account">
-        <p>You can stop using the service and ask us to delete your account at any time. We may suspend or close accounts that break these terms.</p>
+        <p>You can stop using the service at any time and delete your account in Settings, or ask us to do it. We may suspend or close accounts that break these terms.</p>
       </Section>
 
       <Section title="Limitation of liability">
@@ -75,9 +83,7 @@ export default function TermsPage() {
         <p>If we change these terms we will update the date at the top. Continuing to use the service after a change means you accept the new terms.</p>
       </Section>
 
-      <Section title="Contact">
-        <p>Questions about these terms: {mail}.</p>
-      </Section>
+      <Grievances />
     </LegalPage>
   );
 }

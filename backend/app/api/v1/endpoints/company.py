@@ -3,6 +3,7 @@ from sqlalchemy.orm import Session
 from app.api import deps
 from app.models.user import User
 from app.models.all_models import Company, Job, Application, CompanyStatus, ApplicationStatus
+from app.services.files import signed_url, signed_snapshots
 from pydantic import BaseModel
 
 router = APIRouter()
@@ -29,7 +30,7 @@ def get_company_profile(
         "phone": company.phone,
         "company_size": company.company_size,
         "status": company.status,
-        "profile_pic_url": current_user.profile_pic_url
+        "profile_pic_url": signed_url(current_user.profile_pic_url)
     }
 
 @router.get("/analytics")
@@ -139,7 +140,7 @@ def get_job_applications(
             "resume": {
                 "id": app.resume.id if app.resume else None,
                 "overall_score": app.resume.overall_score if app.resume else None,
-                "file_url": app.resume.file_url if app.resume else None
+                "file_url": signed_url(app.resume.file_url) if app.resume else None
             },
             "interview": {
                 "id": interview.id if interview else None,
@@ -206,7 +207,7 @@ def list_all_candidates(
             "resume": {
                 "id": app.resume.id if app.resume else None,
                 "overall_score": app.resume.overall_score if app.resume else None,
-                "file_url": app.resume.file_url if app.resume else None
+                "file_url": signed_url(app.resume.file_url) if app.resume else None
             },
             "interview": {
                 "id": interview.id if interview else None,
@@ -291,7 +292,7 @@ def get_application_interview_details(
         "resume": {
             "id": application.resume.id if application.resume else None,
             "overall_score": application.resume.overall_score if application.resume else None,
-            "file_url": application.resume.file_url if application.resume else None,
+            "file_url": signed_url(application.resume.file_url) if application.resume else None,
             "analysis": resume_analysis
         },
         "interview": {
@@ -299,7 +300,7 @@ def get_application_interview_details(
             "status": interview.status if interview else "NOT_STARTED",
             "overall_score": interview.overall_score if interview else 0.0,
             "evaluation": report_data.get("evaluation"),
-            "snapshots": report_data.get("snapshots", []),
+            "snapshots": signed_snapshots(report_data.get("snapshots")),
             "proctoring_logs": report_data.get("proctoring_logs", []),
             "questions": questions_data
         }

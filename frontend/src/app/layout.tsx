@@ -7,7 +7,7 @@ const inter = Inter({ subsets: ["latin"] });
 
 export const metadata: Metadata = {
   title: "Interview Agent",
-  description: "Next-Gen AI Recruitment and Proctored Interviews",
+  description: "Practise and take AI-run first-round interviews, with resume matching. A product of RAD Group of Companies Pvt Ltd.",
 };
 
 export default function RootLayout({

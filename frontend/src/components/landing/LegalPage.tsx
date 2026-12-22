@@ -4,7 +4,7 @@ import { ArrowLeft } from "lucide-react";
 import SiteFooter from "./SiteFooter";
 import CookieNotice from "./CookieNotice";
 import { MONO } from "./ScreenFrame";
-import { BUSINESS, LEGAL_LINKS } from "./legal";
+import { BUSINESS, BUSINESS_DETAILS, LEGAL_LINKS } from "./legal";
 
 /** One numbered-free section of a legal page: heading plus body copy. */
 export function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -15,6 +15,26 @@ export function Section({ title, children }: { title: string; children: ReactNod
         {children}
       </div>
     </section>
+  );
+}
+
+/** Who to write to about a complaint, and how long we take. Same wording on every legal page. */
+export function Grievances() {
+  return (
+    <Section title="Contact and grievances">
+      <p>
+        {BUSINESS.product} is a product of <strong>{BUSINESS.company}</strong>. For questions, requests or complaints, email{" "}
+        <a href={`mailto:${BUSINESS.email}`}>{BUSINESS.email}</a>. We acknowledge complaints within 48 hours and aim to resolve
+        them within one month.
+      </p>
+      {BUSINESS_DETAILS.length > 0 && (
+        <ul>
+          {BUSINESS_DETAILS.map((d) => (
+            <li key={d.label}><strong>{d.label}:</strong> {d.value}</li>
+          ))}
+        </ul>
+      )}
+    </Section>
   );
 }
 

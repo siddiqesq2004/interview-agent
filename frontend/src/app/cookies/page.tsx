@@ -10,6 +10,8 @@ export const metadata: Metadata = {
 
 const ROWS = [
   { name: "token", kind: "Local storage", purpose: "Keeps you signed in.", lasts: "Until you sign out or it expires (8 days)" },
+  { name: "profile_pic", kind: "Local storage", purpose: "Shows your profile picture without loading it again.", lasts: "Until you sign out" },
+  { name: "daily_plan, daily_plan_date", kind: "Local storage", purpose: "Keeps today's prep plan ready on your dashboard.", lasts: "Until you clear your browser data or delete your account" },
   { name: "cookie-notice-dismissed", kind: "Local storage", purpose: "Remembers that you closed the cookie notice.", lasts: "Until you clear your browser data" },
 ];
 
@@ -17,7 +19,7 @@ export default function CookiesPage() {
   return (
     <LegalPage
       title="Cookie policy"
-      intro={`${BUSINESS.product} stores only what it needs to work. There are no analytics, advertising or tracking cookies, and no third-party embeds.`}
+      intro={`${BUSINESS.product} stores only what it needs to work. There are no analytics, advertising or tracking cookies, and one third party, Cloudflare, which protects our sign-in forms from bots.`}
     >
       <Section title="What we store">
         <div className="overflow-x-auto rounded-xl border border-[#0E1430]/[0.08] bg-white">
@@ -42,7 +44,16 @@ export default function CookiesPage() {
             </tbody>
           </table>
         </div>
-        <p>Both are strictly necessary, so the site does not ask for consent before setting them.</p>
+        <p>These are all needed for the site to work, so we tell you about them but do not ask for consent before setting them.</p>
+      </Section>
+
+      <Section title="Third parties">
+        <p>
+          The sign-in, registration and forgot password pages load Cloudflare Turnstile, a security check that keeps bots out.
+          Cloudflare may read technical details about your browser and store what it needs to run the check. It is not used for
+          advertising. See <a href="https://www.cloudflare.com/privacypolicy/" target="_blank" rel="noopener noreferrer">Cloudflare&apos;s privacy policy</a>.
+        </p>
+        <p>There are no embedded videos, maps, social media widgets or externally hosted fonts.</p>
       </Section>
 
       <Section title="Camera and microphone">

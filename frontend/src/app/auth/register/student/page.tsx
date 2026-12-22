@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Eye, EyeOff } from "lucide-react";
 
+import ConsentFields, { NO_CONSENT, type Consent } from "@/components/ConsentFields";
 import Turnstile, { type TurnstileHandle } from "@/components/Turnstile";
 
 export default function StudentRegisterPage() {
@@ -16,6 +17,7 @@ export default function StudentRegisterPage() {
     college: "",
   });
   const [otp, setOtp] = useState("");
+  const [consent, setConsent] = useState<Consent>(NO_CONSENT);
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -42,7 +44,7 @@ export default function StudentRegisterPage() {
           "Content-Type": "application/json",
           "X-Turnstile-Token": turnstileToken,
         },
-        body: JSON.stringify(formData),
+        body: JSON.stringify({ ...formData, accept_terms: consent.terms, accept_privacy: consent.privacy }),
       });
 
       if (!res.ok) {
@@ -97,15 +99,15 @@ export default function StudentRegisterPage() {
   return (
     <div className="min-h-screen flex items-center justify-center bg-convolvulus p-4 py-12">
       <div className="max-w-xl w-full bg-white border border-slate-200 p-8 rounded-2xl shadow-xl">
-        <h2 className="text-3xl font-bold text-slate-900 mb-2 text-center">Student Registration</h2>
+        <h1 className="text-3xl font-bold text-slate-900 mb-2 text-center">Student Registration</h1>
         <p className="text-slate-600 text-center mb-8">
           {step === 1 
-            ? "Start your 7-day free trial. After the trial period, your subscription will automatically renew according to the selected subscription plan unless cancelled."
+            ? "Your first 7 days are free and open Daily Prep. The other sections need a paid plan. You are never charged automatically."
             : "Enter the verification code sent to your email to complete registration."}
         </p>
 
         {error && (
-          <div className="bg-red-50 border border-red-200 text-red-600 p-3 rounded-lg mb-6 text-sm">
+          <div role="alert" className="bg-red-50 border border-red-200 text-red-700 p-3 rounded-lg mb-6 text-sm">
             {error}
           </div>
         )}
@@ -114,29 +116,30 @@ export default function StudentRegisterPage() {
           <form onSubmit={handleSubmit} className="space-y-5">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">Full Name</label>
-                <input type="text" name="name" required value={formData.name} onChange={handleChange} className="w-full bg-slate-50 border border-slate-300 rounded-lg px-4 py-2 text-slate-900 focus:outline-none focus:ring-2 focus:ring-imperial" />
+                <label htmlFor="full-name" className="block text-sm font-medium text-slate-700 mb-1">Full Name</label>
+                <input id="full-name" type="text" name="name" autoComplete="name" required value={formData.name} onChange={handleChange} className="w-full bg-slate-50 border border-slate-300 rounded-lg px-4 py-2 text-slate-900 focus:outline-none focus:ring-2 focus:ring-imperial" />
               </div>
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">Email Address</label>
-                <input type="email" name="email" required value={formData.email} onChange={handleChange} className="w-full bg-slate-50 border border-slate-300 rounded-lg px-4 py-2 text-slate-900 focus:outline-none focus:ring-2 focus:ring-imperial" />
+                <label htmlFor="email-address" className="block text-sm font-medium text-slate-700 mb-1">Email Address</label>
+                <input id="email-address" type="email" name="email" autoComplete="email" required value={formData.email} onChange={handleChange} className="w-full bg-slate-50 border border-slate-300 rounded-lg px-4 py-2 text-slate-900 focus:outline-none focus:ring-2 focus:ring-imperial" />
               </div>
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">Password</label>
+                <label htmlFor="password" className="block text-sm font-medium text-slate-700 mb-1">Password</label>
                 <div className="relative">
-                  <input type={showPassword ? "text" : "password"} name="password" required value={formData.password} onChange={handleChange} className="w-full bg-slate-50 border border-slate-300 rounded-lg px-4 py-2 pr-10 text-slate-900 focus:outline-none focus:ring-2 focus:ring-imperial" />
+                  <input id="password" type={showPassword ? "text" : "password"} name="password" autoComplete="new-password" minLength={8} required value={formData.password} onChange={handleChange} className="w-full bg-slate-50 border border-slate-300 rounded-lg px-4 py-2 pr-10 text-slate-900 focus:outline-none focus:ring-2 focus:ring-imperial" />
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors"
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-700 transition-colors"
                   >
                     {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
                   </button>
                 </div>
               </div>
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">College/University</label>
-                <input type="text" name="college" required value={formData.college} onChange={handleChange} className="w-full bg-slate-50 border border-slate-300 rounded-lg px-4 py-2 text-slate-900 focus:outline-none focus:ring-2 focus:ring-imperial" />
+                <label htmlFor="college-university" className="block text-sm font-medium text-slate-700 mb-1">College/University</label>
+                <input id="college-university" type="text" name="college" required value={formData.college} onChange={handleChange} className="w-full bg-slate-50 border border-slate-300 rounded-lg px-4 py-2 text-slate-900 focus:outline-none focus:ring-2 focus:ring-imperial" />
               </div>
             </div>
             
@@ -144,25 +147,18 @@ export default function StudentRegisterPage() {
               <Turnstile ref={turnstileRef} onToken={setTurnstileToken} />
             </div>
 
-            <div className="mt-4">
-              <label className="flex items-start space-x-3">
-                <input type="checkbox" required className="mt-1 rounded bg-white border-slate-300 text-imperial focus:ring-imperial" />
-                <span className="text-sm text-slate-600">
-                  I agree to the recurring payment terms and understand I will be charged after the 7-day trial ends unless I cancel.
-                </span>
-              </label>
-            </div>
-            
-            <button type="submit" disabled={loading || !turnstileToken} className="w-full bg-imperial hover:bg-imperial/90 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold py-2.5 rounded-lg transition-colors mt-6">
-              {loading ? "Processing..." : "Start Free Trial"}
+            <ConsentFields value={consent} onChange={setConsent} account="student" />
+
+            <button type="submit" disabled={loading || !turnstileToken || !consent.terms || !consent.privacy} className="w-full bg-imperial hover:bg-imperial/90 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold py-2.5 rounded-lg transition-colors mt-6">
+              {loading ? "Processing..." : "Start free week"}
             </button>
 
           </form>
         ) : (
           <form onSubmit={handleVerifyOtp} className="space-y-5">
             <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">Verification Code (OTP)</label>
-              <input 
+              <label htmlFor="verification-code" className="block text-sm font-medium text-slate-700 mb-1">Verification Code (OTP)</label>
+              <input id="verification-code" 
                 type="text" 
                 name="otp" 
                 required 
@@ -177,8 +173,8 @@ export default function StudentRegisterPage() {
             <button type="submit" disabled={loading || otp.length !== 6} className="w-full bg-imperial hover:bg-imperial/90 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold py-2.5 rounded-lg transition-colors mt-6">
               {loading ? "Verifying..." : "Verify Email"}
             </button>
-            <p className="text-center text-sm text-slate-500 mt-4">
-              Didn't receive the email? Check your spam folder or try registering again.
+            <p className="text-center text-sm text-slate-600 mt-4">
+              Didn&apos;t receive the email? Check your spam folder or try registering again.
             </p>
           </form>
         )}
