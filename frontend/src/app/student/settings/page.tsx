@@ -1,10 +1,39 @@
 "use client";
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Settings } from "lucide-react";
 
 export default function StudentSettings() {
   const [jobEmails, setJobEmails] = useState<boolean | null>(null);
   const [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "error">("idle");
+
+  const router = useRouter();
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [confirmEmail, setConfirmEmail] = useState("");
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
+
+  const deleteAccount = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setDeleting(true);
+    setDeleteError("");
+    try {
+      const res = await fetch("/api/v1/students/me", {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${localStorage.getItem("token")}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ confirm_email: confirmEmail }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => null);
+        throw new Error(typeof data?.detail === "string" ? data.detail : "");
+      }
+      localStorage.clear();
+      router.replace("/auth/login?deleted=1");
+    } catch (err) {
+      setDeleteError((err instanceof Error && err.message) || "We couldn't delete your account. Please try again.");
+      setDeleting(false);
+    }
+  };
 
   useEffect(() => {
     const token = localStorage.getItem("token");
@@ -64,10 +93,54 @@ export default function StudentSettings() {
           </div>
           
           <div>
-            <h3 className="text-lg font-medium text-red-600 mb-4">Danger Zone</h3>
-            <button className="bg-red-50 hover:bg-red-100 border border-red-200 text-red-600 px-4 py-2 rounded-lg text-sm font-medium transition-colors">
-              Delete Account
-            </button>
+            <h3 className="text-lg font-medium text-red-700 mb-2">Delete account</h3>
+            <p className="text-sm text-slate-600 mb-4">
+              This permanently deletes your profile, resumes, interviews, snapshots, notes and points, and ends any paid
+              plan. It cannot be undone.
+            </p>
+            {confirmingDelete ? (
+              <form onSubmit={deleteAccount} className="space-y-3 rounded-xl border border-red-200 bg-red-50 p-4">
+                <label htmlFor="confirm-email" className="block text-sm font-medium text-slate-800">
+                  Type your account email to confirm
+                </label>
+                <input
+                  id="confirm-email"
+                  type="email"
+                  required
+                  autoFocus
+                  autoComplete="off"
+                  value={confirmEmail}
+                  onChange={(e) => setConfirmEmail(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 bg-white px-4 py-2 text-slate-900 focus:outline-none focus:ring-2 focus:ring-red-600"
+                />
+                {deleteError && <p role="alert" className="text-sm text-red-700">{deleteError}</p>}
+                <div className="flex flex-wrap gap-3">
+                  <button
+                    type="submit"
+                    disabled={deleting || !confirmEmail}
+                    className="rounded-lg bg-red-700 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {deleting ? "Deleting..." : "Delete my account"}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={deleting}
+                    onClick={() => { setConfirmingDelete(false); setConfirmEmail(""); setDeleteError(""); }}
+                    className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50"
+                  >
+                    Keep my account
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setConfirmingDelete(true)}
+                className="rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-sm font-medium text-red-700 transition-colors hover:bg-red-100"
+              >
+                Delete account
+              </button>
+            )}
           </div>
         </div>
       </div>

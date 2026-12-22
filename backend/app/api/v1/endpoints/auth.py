@@ -16,6 +16,7 @@ import random
 import secrets
 import uuid
 import redis
+from app.services import files
 from app.services.google_auth import GoogleProfile, verify_google_credential
 from app.services.turnstile import require_turnstile
 from app.worker.email_tasks import send_verification_email, send_password_reset_email
@@ -34,12 +35,16 @@ class CompanyRegister(BaseModel):
     name: str
     phone: str
     company_size: str
+    accept_terms: bool = False
+    accept_privacy: bool = False
 
 class StudentRegister(BaseModel):
     email: EmailStr
     password: str
     name: str
     college: str
+    accept_terms: bool = False
+    accept_privacy: bool = False
 
 class GoogleCredential(BaseModel):
     credential: str
@@ -47,7 +52,8 @@ class GoogleCredential(BaseModel):
 class GoogleRegister(GoogleCredential):
     name: str
     college: str
-    accepted_terms: bool = False
+    accept_terms: bool = False
+    accept_privacy: bool = False
 
 class GoogleLoginResult(BaseModel):
     # With an account: the token. Without one: what to prefill on the last sign-up step.
@@ -67,6 +73,14 @@ class ForgotPassword(BaseModel):
 class ResetPassword(BaseModel):
     token: str
     new_password: str
+
+def require_consent(accept_terms: bool, accept_privacy: bool) -> None:
+    """New accounts are only created once both sign-up boxes are ticked."""
+    if not (accept_terms and accept_privacy):
+        raise HTTPException(
+            status_code=400,
+            detail="Please accept the terms and agree to the use of your data to create an account.",
+        )
 
 @router.post("/login", response_model=Token, dependencies=[Depends(require_turnstile)])
 def login_access_token(
@@ -142,8 +156,7 @@ def google_register(data: GoogleRegister, db: Session = Depends(deps.get_db)):
         name, college = data.name.strip(), data.college.strip()
         if not name or not college:
             raise HTTPException(status_code=400, detail="Please enter your name and college.")
-        if not data.accepted_terms:
-            raise HTTPException(status_code=400, detail="Please accept the terms to continue.")
+        require_consent(data.accept_terms, data.accept_privacy)
         user = User(
             email=profile.email,
             google_sub=profile.sub,
@@ -151,6 +164,8 @@ def google_register(data: GoogleRegister, db: Session = Depends(deps.get_db)):
             hashed_password=security.get_password_hash(secrets.token_urlsafe(32)),
             role=UserRole.STUDENT,
             is_email_verified=True,
+            terms_accepted_at=datetime.utcnow(),
+            terms_version=settings.TERMS_VERSION,
         )
         db.add(user)
         try:
@@ -196,17 +211,21 @@ def upload_profile_picture(
     relative_url = f"/uploads/profile_pics/{unique_filename}"
     
     # Update DB
+    previous_url = current_user.profile_pic_url
     current_user.profile_pic_url = relative_url
     db.commit()
+    if previous_url and previous_url != relative_url:
+        files.remove([previous_url])
     db.refresh(current_user)
     
-    return {"message": "Profile picture updated successfully", "url": relative_url}
+    return {"message": "Profile picture updated successfully", "url": files.signed_url(relative_url)}
 
 @router.post("/register/company", dependencies=[Depends(require_turnstile)])
 def register_company(
     company_in: CompanyRegister,
     db: Session = Depends(deps.get_db)
 ):
+    require_consent(company_in.accept_terms, company_in.accept_privacy)
     if db.query(User).filter(User.email == company_in.email).first():
         raise HTTPException(status_code=400, detail="Email already registered")
         
@@ -214,6 +233,8 @@ def register_company(
         email=company_in.email,
         hashed_password=security.get_password_hash(company_in.password),
         role=UserRole.COMPANY,
+        terms_accepted_at=datetime.utcnow(),
+        terms_version=settings.TERMS_VERSION,
     )
     db.add(user)
     db.commit()
@@ -236,6 +257,7 @@ def register_student(
     student_in: StudentRegister,
     db: Session = Depends(deps.get_db)
 ):
+    require_consent(student_in.accept_terms, student_in.accept_privacy)
     if db.query(User).filter(User.email == student_in.email).first():
         raise HTTPException(status_code=400, detail="Email already registered")
         
@@ -243,7 +265,9 @@ def register_student(
         email=student_in.email,
         hashed_password=security.get_password_hash(student_in.password),
         role=UserRole.STUDENT,
-        is_email_verified=False
+        is_email_verified=False,
+        terms_accepted_at=datetime.utcnow(),
+        terms_version=settings.TERMS_VERSION,
     )
     db.add(user)
     db.commit()

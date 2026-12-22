@@ -45,22 +45,22 @@ function VerifyEmailContent() {
   return (
     <div className="min-h-screen flex items-center justify-center bg-convolvulus p-4">
       <div className="max-w-md w-full bg-white border border-slate-200 p-8 rounded-2xl shadow-xl">
-        <h2 className="text-3xl font-bold text-slate-900 mb-2 text-center">Verify Email</h2>
+        <h1 className="text-3xl font-bold text-slate-900 mb-2 text-center">Verify Email</h1>
         <p className="text-slate-600 text-center mb-8">
           Enter the verification code we sent to <br />
           <span className="font-semibold text-slate-900">{email}</span>
         </p>
 
         {error && (
-          <div className="bg-red-50 border border-red-200 text-red-600 p-3 rounded-lg mb-6 text-sm">
+          <div role="alert" className="bg-red-50 border border-red-200 text-red-700 p-3 rounded-lg mb-6 text-sm">
             {error}
           </div>
         )}
 
         <form onSubmit={handleVerify} className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">Verification Code (OTP)</label>
-            <input
+            <label htmlFor="verification-code" className="block text-sm font-medium text-slate-700 mb-1">Verification Code (OTP)</label>
+            <input id="verification-code"
               type="text"
               required
               maxLength={6}

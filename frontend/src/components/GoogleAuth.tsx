@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import ConsentFields, { NO_CONSENT } from "@/components/ConsentFields";
 
 // "Sign in with Google". Google's button gives the browser a signed token, and
 // the backend checks it. The client ID comes from the backend, so it is set in
@@ -139,7 +140,7 @@ export function GoogleFinishSignup({ signup, onCancel }: { signup: GoogleSignup;
   const router = useRouter();
   const [name, setName] = useState(signup.name);
   const [college, setCollege] = useState("");
-  const [accepted, setAccepted] = useState(false);
+  const [consent, setConsent] = useState(NO_CONSENT);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -152,7 +153,8 @@ export function GoogleFinishSignup({ signup, onCancel }: { signup: GoogleSignup;
         credential: signup.credential,
         name,
         college,
-        accepted_terms: accepted,
+        accept_terms: consent.terms,
+        accept_privacy: consent.privacy,
       });
       localStorage.setItem("token", data.access_token);
       router.replace("/dashboard-redirect");
@@ -165,7 +167,7 @@ export function GoogleFinishSignup({ signup, onCancel }: { signup: GoogleSignup;
   return (
     <div className="min-h-screen flex items-center justify-center bg-convolvulus p-4 py-12">
       <div className="max-w-md w-full bg-white border border-slate-200 p-8 rounded-2xl shadow-xl">
-        <h2 className="text-3xl font-bold text-slate-900 mb-2 text-center">Almost done</h2>
+        <h1 className="text-3xl font-bold text-slate-900 mb-2 text-center">Almost done</h1>
         <p className="text-slate-600 text-center mb-8 break-words">
           Create your student account for <span className="font-medium text-slate-900">{signup.email}</span>
         </p>
@@ -185,13 +187,7 @@ export function GoogleFinishSignup({ signup, onCancel }: { signup: GoogleSignup;
             <label htmlFor="google-college" className="block text-sm font-medium text-slate-700 mb-1">College/University</label>
             <input id="google-college" type="text" required value={college} onChange={(e) => setCollege(e.target.value)} className={inputClass} />
           </div>
-          {/* Keep this wording the same as the email sign-up form. */}
-          <label className="flex items-start space-x-3">
-            <input type="checkbox" required checked={accepted} onChange={(e) => setAccepted(e.target.checked)} className="mt-1 rounded bg-white border-slate-300 text-imperial focus:ring-imperial" />
-            <span className="text-sm text-slate-600">
-              I agree to the recurring payment terms and understand I will be charged after the 7-day trial ends unless I cancel.
-            </span>
-          </label>
+          <ConsentFields value={consent} onChange={setConsent} account="student" />
           <button type="submit" disabled={loading} className="w-full bg-imperial hover:bg-imperial/90 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold py-2.5 rounded-lg transition-colors">
             {loading ? "Creating your account..." : "Start Free Trial"}
           </button>

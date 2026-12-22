@@ -20,18 +20,21 @@ def get_job_applications(
     ).all()
     return applications
 
+def _own_application(db: Session, user: User, app_id: int) -> Application:
+    """The application, if it is for one of this company's jobs (404 otherwise)."""
+    company = db.query(Company).filter(Company.user_id == user.id).first()
+    app = db.query(Application).filter(Application.id == app_id).first()
+    if not company or not app or not app.job or app.job.company_id != company.id:
+        raise HTTPException(status_code=404, detail="Application not found")
+    return app
+
 @router.post("/{app_id}/shortlist")
 def shortlist_application(
     app_id: int,
     db: Session = Depends(deps.get_db),
     current_user: User = Depends(deps.get_current_active_company)
 ):
-    company = db.query(Company).filter(Company.user_id == current_user.id).first()
-    app = db.query(Application).filter(Application.id == app_id).first()
-    
-    if not app or app.job.company_id != company.id:
-        raise HTTPException(status_code=404, detail="Application not found")
-        
+    app = _own_application(db, current_user, app_id)
     app.status = ApplicationStatus.SHORTLISTED
     db.commit()
     
@@ -46,7 +49,7 @@ def waitlist_application(
     db: Session = Depends(deps.get_db),
     current_user: User = Depends(deps.get_current_active_company)
 ):
-    app = db.query(Application).filter(Application.id == app_id).first()
+    app = _own_application(db, current_user, app_id)
     app.status = ApplicationStatus.WAITLISTED
     db.commit()
     return {"message": "Application waitlisted"}
@@ -57,7 +60,7 @@ def hire_application(
     db: Session = Depends(deps.get_db),
     current_user: User = Depends(deps.get_current_active_company)
 ):
-    app = db.query(Application).filter(Application.id == app_id).first()
+    app = _own_application(db, current_user, app_id)
     app.status = ApplicationStatus.HIRED
     db.commit()
     return {"message": "Applicant hired"}
@@ -68,7 +71,7 @@ def reject_application(
     db: Session = Depends(deps.get_db),
     current_user: User = Depends(deps.get_current_active_company)
 ):
-    app = db.query(Application).filter(Application.id == app_id).first()
+    app = _own_application(db, current_user, app_id)
     app.status = ApplicationStatus.REJECTED
     db.commit()
     return {"message": "Applicant rejected"}

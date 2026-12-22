@@ -165,7 +165,8 @@ export default function StudentJobsPage() {
         </div>
         
         <div className="relative w-full md:w-80">
-          <input 
+          <input
+            aria-label="Search jobs"
             type="text" 
             placeholder="Search jobs, skills, companies..." 
             value={searchTerm}

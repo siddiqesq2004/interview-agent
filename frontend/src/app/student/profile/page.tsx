@@ -87,13 +87,15 @@ export default function StudentProfile() {
                 ) : (
                   <UserCircle className="w-16 h-16 text-slate-300" />
                 )}
-                <div 
-                  className="absolute inset-0 bg-black/50 flex flex-col items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
+                <button
+                  type="button"
+                  aria-label="Change profile picture"
+                  className="absolute inset-0 bg-black/50 flex flex-col items-center justify-center opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity cursor-pointer"
                   onClick={() => fileInputRef.current?.click()}
                 >
                   <Upload className="w-6 h-6 text-white mb-1" />
                   <span className="text-xs text-white font-medium">{uploading ? "Uploading..." : "Change"}</span>
-                </div>
+                </button>
               </div>
               <input 
                 type="file" 
@@ -112,16 +114,16 @@ export default function StudentProfile() {
           <div className="flex-1 space-y-6 max-w-2xl">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div>
-                <label className="block text-sm font-medium text-slate-600 mb-1">Full Name</label>
-                <input type="text" disabled value={profile?.name || ""} className="w-full bg-slate-50 border border-slate-200 rounded-lg px-4 py-2 text-slate-600 opacity-80 cursor-not-allowed" />
+                <label htmlFor="full-name" className="block text-sm font-medium text-slate-600 mb-1">Full Name</label>
+                <input id="full-name" type="text" disabled value={profile?.name || ""} className="w-full bg-slate-50 border border-slate-200 rounded-lg px-4 py-2 text-slate-600 opacity-80 cursor-not-allowed" />
               </div>
               <div>
-                <label className="block text-sm font-medium text-slate-600 mb-1">Email</label>
-                <input type="email" disabled value={profile?.email || ""} className="w-full bg-slate-50 border border-slate-200 rounded-lg px-4 py-2 text-slate-600 opacity-80 cursor-not-allowed" />
+                <label htmlFor="email" className="block text-sm font-medium text-slate-600 mb-1">Email</label>
+                <input id="email" type="email" disabled value={profile?.email || ""} className="w-full bg-slate-50 border border-slate-200 rounded-lg px-4 py-2 text-slate-600 opacity-80 cursor-not-allowed" />
               </div>
               <div className="md:col-span-2">
-                <label className="block text-sm font-medium text-slate-600 mb-1">College/University</label>
-                <input type="text" disabled value={profile?.college || ""} className="w-full bg-slate-50 border border-slate-200 rounded-lg px-4 py-2 text-slate-600 opacity-80 cursor-not-allowed" />
+                <label htmlFor="college-university" className="block text-sm font-medium text-slate-600 mb-1">College/University</label>
+                <input id="college-university" type="text" disabled value={profile?.college || ""} className="w-full bg-slate-50 border border-slate-200 rounded-lg px-4 py-2 text-slate-600 opacity-80 cursor-not-allowed" />
               </div>
             </div>
             

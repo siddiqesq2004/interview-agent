@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Boolean, Enum
+from sqlalchemy import Column, Integer, String, Boolean, DateTime, Enum
 import enum
 from app.db.base_class import Base
 
@@ -19,3 +19,7 @@ class User(Base):
     # Google's permanent id for the account, once the person has used Google sign-in.
     google_sub = Column(String, unique=True, index=True, nullable=True)
     profile_pic_url = Column(String, nullable=True)
+    # Proof of consent at sign-up: when, and which version of the terms and
+    # privacy policy. Empty for accounts created before this was recorded.
+    terms_accepted_at = Column(DateTime, nullable=True)
+    terms_version = Column(String, nullable=True)

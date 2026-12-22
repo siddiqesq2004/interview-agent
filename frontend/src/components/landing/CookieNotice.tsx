@@ -15,7 +15,7 @@ const getSnapshot = () => localStorage.getItem(KEY) === "1";
 const getServerSnapshot = () => true;
 
 /**
- * The site only uses storage that is strictly necessary (keeping you signed in),
+ * The site only uses storage that is strictly necessary (sign-in, the security check on forms),
  * so this is a notice, not a consent prompt: there is nothing optional to switch off.
  */
 export default function CookieNotice() {
@@ -34,7 +34,7 @@ export default function CookieNotice() {
       className="fixed inset-x-4 bottom-4 z-50 mx-auto max-w-xl rounded-xl border border-[#0E1430]/10 bg-white p-4 shadow-[0_12px_32px_-12px_rgba(14,20,48,0.25)] sm:flex sm:items-center sm:gap-4"
     >
       <p className="text-sm leading-relaxed text-[#4B5168]">
-        We only use storage needed to keep you signed in. No tracking or advertising cookies.{" "}
+        We only store what the site needs to work, such as keeping you signed in. No tracking or advertising cookies.{" "}
         <Link href="/cookies" className="text-[#0E1430] underline underline-offset-4">Cookie policy</Link>
       </p>
       <button

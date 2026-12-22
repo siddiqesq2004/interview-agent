@@ -65,7 +65,7 @@ export default function NewJobPage() {
   return (
     <div className="max-w-4xl mx-auto space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
       <div className="flex items-center space-x-4 border-b border-slate-200 pb-6">
-        <Link href="/company/jobs" className="p-2 hover:bg-slate-100 rounded-full transition-colors">
+        <Link href="/company/jobs" aria-label="Back to jobs" className="p-2 hover:bg-slate-100 rounded-full transition-colors">
           <ArrowLeft className="w-6 h-6 text-slate-500" />
         </Link>
         <div>
@@ -83,8 +83,8 @@ export default function NewJobPage() {
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <div className="space-y-2">
-            <label className="text-sm font-medium text-slate-700">Job Title</label>
-            <input 
+            <label htmlFor="job-title" className="text-sm font-medium text-slate-700">Job Title</label>
+            <input id="job-title" 
               required
               name="title"
               value={formData.title}
@@ -95,8 +95,8 @@ export default function NewJobPage() {
           </div>
 
           <div className="space-y-2">
-            <label className="text-sm font-medium text-slate-700">Department</label>
-            <input 
+            <label htmlFor="department" className="text-sm font-medium text-slate-700">Department</label>
+            <input id="department" 
               required
               name="department"
               value={formData.department}
@@ -107,8 +107,8 @@ export default function NewJobPage() {
           </div>
 
           <div className="space-y-2">
-            <label className="text-sm font-medium text-slate-700">Employment Type</label>
-            <select 
+            <label htmlFor="employment-type" className="text-sm font-medium text-slate-700">Employment Type</label>
+            <select id="employment-type" 
               name="employment_type"
               value={formData.employment_type}
               onChange={handleChange}
@@ -122,8 +122,8 @@ export default function NewJobPage() {
           </div>
 
           <div className="space-y-2">
-            <label className="text-sm font-medium text-slate-700">Work Mode</label>
-            <select 
+            <label htmlFor="work-mode" className="text-sm font-medium text-slate-700">Work Mode</label>
+            <select id="work-mode" 
               name="work_mode"
               value={formData.work_mode}
               onChange={handleChange}
@@ -136,8 +136,8 @@ export default function NewJobPage() {
           </div>
 
           <div className="space-y-2 md:col-span-2">
-            <label className="text-sm font-medium text-slate-700">Location</label>
-            <input 
+            <label htmlFor="location" className="text-sm font-medium text-slate-700">Location</label>
+            <input id="location" 
               required
               name="location"
               value={formData.location}
@@ -148,8 +148,8 @@ export default function NewJobPage() {
           </div>
 
           <div className="space-y-2 md:col-span-2">
-            <label className="text-sm font-medium text-slate-700">Job Description</label>
-            <textarea 
+            <label htmlFor="job-description" className="text-sm font-medium text-slate-700">Job Description</label>
+            <textarea id="job-description" 
               required
               name="description"
               value={formData.description}
@@ -161,8 +161,8 @@ export default function NewJobPage() {
           </div>
 
           <div className="space-y-2 md:col-span-2">
-            <label className="text-sm font-medium text-slate-700">Requirements & Skills</label>
-            <textarea 
+            <label htmlFor="requirements-skills" className="text-sm font-medium text-slate-700">Requirements & Skills</label>
+            <textarea id="requirements-skills" 
               required
               name="requirements"
               value={formData.requirements}

@@ -14,7 +14,7 @@ const ANSWER =
 const SCORE = 86;
 
 const SNAPSHOTS = [
-  { time: "10:41:12", label: "Identity verified" },
+  { time: "10:41:12", label: "Camera check" },
   { time: "10:43:57", label: "Snapshot taken" },
   { time: "10:46:30", label: "Snapshot taken" },
 ];
@@ -88,11 +88,7 @@ export default function InterviewPreview() {
           <p className={`${MONO} mt-1 text-xs text-convolvulus/60`}>Question 3 of 6</p>
         </div>
         <div className="flex items-center gap-2 text-xs text-convolvulus/70">
-          <span className="relative flex h-2 w-2">
-            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400/60 motion-reduce:animate-none" />
-            <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
-          </span>
-          Live
+          Example
         </div>
       </div>
 

@@ -67,6 +67,12 @@ class Settings(BaseSettings):
     # Emails sent over one SMTP connection before reconnecting.
     JOB_EMAILS_PER_CONNECTION: int = 40
 
+    # Version (date) of the terms and privacy policy people agree to when they
+    # register. Keep in step with BUSINESS.updated in frontend legal.ts.
+    TERMS_VERSION: str = "2026-12-22"
+    # How long links to uploaded files (resumes, snapshots, photos) keep working.
+    FILE_LINK_HOURS: int = 12
+
     # Per-student usage limits (resume-based and role-based interviews count together)
     INTERVIEW_WEEKLY_LIMIT: int = 2
     RESUME_ANALYSIS_MONTHLY_LIMIT: int = 4

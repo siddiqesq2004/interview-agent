@@ -43,7 +43,7 @@ export default function StudentInterviewResultPage() {
             Thank You for Interviewing!
           </h1>
           <p className="text-slate-400 text-sm md:text-base leading-relaxed max-w-md mx-auto">
-            Your responses and interview recording have been securely submitted to the AI evaluation engine.
+            Your responses have been submitted for AI evaluation.
           </p>
         </div>
 
@@ -53,7 +53,7 @@ export default function StudentInterviewResultPage() {
             <div>
               <h4 className="text-sm font-bold text-white">{isMock ? "Analyzing Responses" : "Profile Under Review"}</h4>
               <p className="text-xs text-slate-400 mt-0.5 leading-relaxed">
-                {isMock ? "Our AI assessment system is currently analyzing your spoken responses to generate your detailed feedback report." : "Our team and AI assessment system are currently analyzing your spoken responses and reviewing your application profile against the job criteria."}
+                {isMock ? "Our AI assessment system is currently analyzing your spoken responses to generate your detailed feedback report." : "Our AI assessment system is currently analyzing your spoken responses and reviewing your application profile against the job criteria."}
               </p>
             </div>
           </div>

@@ -53,25 +53,25 @@ export default function ForgotPasswordPage() {
   return (
     <div className="min-h-screen flex items-center justify-center bg-convolvulus p-4">
       <div className="max-w-md w-full bg-white border border-slate-200 p-8 rounded-2xl shadow-xl">
-        <h2 className="text-3xl font-bold text-slate-900 mb-2 text-center">Reset Password</h2>
-        <p className="text-slate-600 text-center mb-8">Enter your email and we'll send you a link to reset your password.</p>
+        <h1 className="text-3xl font-bold text-slate-900 mb-2 text-center">Reset Password</h1>
+        <p className="text-slate-600 text-center mb-8">Enter your email and we&apos;ll send you a link to reset your password.</p>
 
         {error && (
-          <div className="bg-red-50 border border-red-200 text-red-600 p-3 rounded-lg mb-6 text-sm">
+          <div role="alert" className="bg-red-50 border border-red-200 text-red-700 p-3 rounded-lg mb-6 text-sm">
             {error}
           </div>
         )}
         
         {message && (
-          <div className="bg-green-50 border border-green-200 text-green-700 p-3 rounded-lg mb-6 text-sm">
+          <div role="status" className="bg-green-50 border border-green-200 text-green-700 p-3 rounded-lg mb-6 text-sm">
             {message}
           </div>
         )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">Email Address</label>
-            <input
+            <label htmlFor="email-address" className="block text-sm font-medium text-slate-700 mb-1">Email Address</label>
+            <input id="email-address"
               type="email"
               required
               className="w-full bg-slate-50 border border-slate-300 rounded-lg px-4 py-2 text-slate-900 focus:outline-none focus:ring-2 focus:ring-imperial focus:border-transparent transition"
