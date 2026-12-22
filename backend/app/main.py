@@ -31,6 +31,8 @@ try:
         # Auto-migration for profile_pic_url (safe zero-touch deployment)
         conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS profile_pic_url VARCHAR;"))
         conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS is_email_verified BOOLEAN DEFAULT FALSE;"))
+        conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS terms_accepted_at TIMESTAMP;"))
+        conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS terms_version VARCHAR;"))
 except Exception as e:
     print(f"Migration error (safe to ignore if column exists): {e}")
 
@@ -84,10 +86,24 @@ async def _raise_threadpool_limit():
     import anyio
     anyio.to_thread.current_default_thread_limiter().total_tokens = settings.THREADPOOL_SIZE
 
-from fastapi.staticfiles import StaticFiles
 import os
+from fastapi import HTTPException
+from fastapi.responses import FileResponse
+from app.services import files
 os.makedirs("uploads/snapshots", exist_ok=True)
-app.mount("/uploads", StaticFiles(directory="uploads"), name="uploads")
+
+
+@app.get("/uploads/{file_path:path}", include_in_schema=False)
+def get_uploaded_file(file_path: str, e: int = 0, s: str = ""):
+    url = files.UPLOADS_URL + file_path
+    path = files.local_path(url) if files.is_valid(url, e, s) else None
+    if not path or not os.path.isfile(path):
+        raise HTTPException(status_code=404, detail="File not found or link expired")
+    headers = {"Cache-Control": "private, max-age=3600", "X-Content-Type-Options": "nosniff"}
+    if not path.lower().endswith(".pdf"):
+        # An uploaded image (such as an SVG) must never run scripts on our site.
+        headers["Content-Security-Policy"] = "default-src 'none'; style-src 'unsafe-inline'; sandbox"
+    return FileResponse(path, headers=headers)
 
 @app.get("/")
 def root():

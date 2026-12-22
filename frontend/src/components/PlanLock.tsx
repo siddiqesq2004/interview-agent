@@ -38,7 +38,7 @@ const fmtDate = (iso: string) =>
 
 // How students upgrade until online payments are added.
 export const UPGRADE_HOW =
-  "Pay by UPI or bank transfer and share the payment details with the Interview Agent team. Your sections unlock as soon as the payment is confirmed.";
+  "Pay by UPI or bank transfer and share the payment details with the Interview Agent team. Your sections unlock as soon as the payment is confirmed. Plans do not renew automatically, and payments are not refundable except for payment errors.";
 
 export function PlanBadge({ access }: { access: PlanAccess }) {
   if (access.status === "paid") {

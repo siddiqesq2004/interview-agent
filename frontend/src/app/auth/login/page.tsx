@@ -17,6 +17,7 @@ function LoginContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const resetSuccess = searchParams.get("reset") === "success";
+  const accountDeleted = searchParams.get("deleted") === "1";
   const verifiedSuccess = searchParams.get("verified") === "true";
 
   const handleLogin = async (e: React.FormEvent) => {
@@ -69,26 +70,27 @@ function LoginContent() {
   return (
     <div className="min-h-screen flex items-center justify-center bg-convolvulus p-4">
       <div className="max-w-md w-full bg-white border border-slate-200 p-8 rounded-2xl shadow-xl">
-        <h2 className="text-3xl font-bold text-slate-900 mb-2 text-center">Welcome Back</h2>
+        <h1 className="text-3xl font-bold text-slate-900 mb-2 text-center">Welcome Back</h1>
         <p className="text-slate-600 text-center mb-8">Sign in to your account</p>
 
-        {(resetSuccess || verifiedSuccess) && (
-          <div className="bg-green-50 border border-green-200 text-green-700 p-3 rounded-lg mb-6 text-sm">
+        {(resetSuccess || verifiedSuccess || accountDeleted) && (
+          <div role="status" className="bg-green-50 border border-green-200 text-green-700 p-3 rounded-lg mb-6 text-sm">
             {resetSuccess && "Password updated successfully. You can now sign in."}
+            {accountDeleted && "Your account and data have been deleted."}
             {verifiedSuccess && "Email verified successfully. You can now sign in."}
           </div>
         )}
 
         {error && (
-          <div className="bg-red-50 border border-red-200 text-red-600 p-3 rounded-lg mb-6 text-sm">
+          <div role="alert" className="bg-red-50 border border-red-200 text-red-700 p-3 rounded-lg mb-6 text-sm">
             {error}
           </div>
         )}
 
         <form onSubmit={handleLogin} className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">Email</label>
-            <input
+            <label htmlFor="email" className="block text-sm font-medium text-slate-700 mb-1">Email</label>
+            <input id="email"
               type="email"
               required
               className="w-full bg-slate-50 border border-slate-300 rounded-lg px-4 py-2 text-slate-900 focus:outline-none focus:ring-2 focus:ring-imperial focus:border-transparent transition"
@@ -97,9 +99,9 @@ function LoginContent() {
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">Password</label>
+            <label htmlFor="password" className="block text-sm font-medium text-slate-700 mb-1">Password</label>
             <div className="relative">
-              <input
+              <input id="password"
                 type={showPassword ? "text" : "password"}
                 required
                 className="w-full bg-slate-50 border border-slate-300 rounded-lg px-4 py-2 text-slate-900 focus:outline-none focus:ring-2 focus:ring-imperial focus:border-transparent transition pr-10"
@@ -109,7 +111,8 @@ function LoginContent() {
               <button
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors"
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-700 transition-colors"
               >
                 {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
               </button>

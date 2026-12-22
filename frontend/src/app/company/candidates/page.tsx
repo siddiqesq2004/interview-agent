@@ -230,7 +230,8 @@ export default function GlobalCandidatesPage() {
         {/* Search Bar */}
         <div className="relative w-full md:w-80">
           <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
-          <input 
+          <input
+            aria-label="Search candidates"
             type="text"
             placeholder="Search candidate, job, college..."
             value={searchQuery}

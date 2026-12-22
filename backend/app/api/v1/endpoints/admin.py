@@ -4,6 +4,7 @@ from app.api import deps
 from app.models.user import User
 from app.models.all_models import Company, CompanyStatus, Student, Job, Application, Resume, Interview, InterviewQuestion
 from pydantic import BaseModel
+from app.services.files import signed_url
 from typing import List, Optional
 
 router = APIRouter()
@@ -16,12 +17,14 @@ def get_admin_profile(
 ):
     return {
         "email": current_user.email,
-        "profile_pic_url": current_user.profile_pic_url,
+        "profile_pic_url": signed_url(current_user.profile_pic_url),
         "role": current_user.role
     }
 
 @router.get("/debug-logs")
-def get_debug_logs():
+def get_debug_logs(
+    current_user: User = Depends(deps.get_current_active_superuser)
+):
     import os
     logs = {}
     for filename in ["celery_error.txt", "jsearch_error.txt"]:
@@ -115,7 +118,7 @@ def list_companies(
         "name": c.Company.name,
         "official_email": c.Company.official_email,
         "status": c.Company.status,
-        "profile_pic_url": c.profile_pic_url
+        "profile_pic_url": signed_url(c.profile_pic_url)
     } for c in results]
 
 @router.post("/companies/{company_id}/approve")
@@ -191,7 +194,7 @@ def list_students(
     results = db.query(Student, User.email, User.profile_pic_url).join(User, Student.user_id == User.id).all()
     return [{
         "id": s.Student.id, "name": s.Student.name, "email": s.email, "college": s.Student.college,
-        "profile_pic_url": s.profile_pic_url,
+        "profile_pic_url": signed_url(s.profile_pic_url),
         "plan_status": plan.status_of(s.Student),
         "paid_until": s.Student.paid_until.isoformat() + "Z" if s.Student.paid_until else None,
         "trial_ends_at": plan.trial_end(s.Student).isoformat() + "Z",
@@ -243,61 +246,15 @@ def delete_student(
     db: Session = Depends(deps.get_db),
     current_user: User = Depends(deps.get_current_active_superuser)
 ):
-    import os
-    import json
-    from app.models.all_models import AIUsageLog, PrepNote, DailyPlan
+    from app.services import accounts
 
     student = db.query(Student).filter(Student.id == student_id).first()
     if not student:
         raise HTTPException(status_code=404, detail="Student not found")
-
-    # Files are removed only after the database delete has committed,
-    # so a failed delete never leaves a student without their resume or snapshots.
-    files_to_remove = []
     try:
-        app_ids = [a.id for a in db.query(Application.id).filter(Application.student_id == student.id)]
-        interviews = db.query(Interview).filter(Interview.application_id.in_(app_ids)).all() if app_ids else []
-        for interview in interviews:
-            if interview.report_json:
-                try:
-                    for snap in json.loads(interview.report_json).get("snapshots", []):
-                        if snap.get("url"):
-                            files_to_remove.append(snap["url"])
-                except (ValueError, AttributeError):
-                    pass
-        interview_ids = [i.id for i in interviews]
-        if interview_ids:
-            db.query(InterviewQuestion).filter(InterviewQuestion.interview_id.in_(interview_ids)).delete(synchronize_session=False)
-            db.query(Interview).filter(Interview.id.in_(interview_ids)).delete(synchronize_session=False)
-        db.query(Application).filter(Application.student_id == student.id).delete(synchronize_session=False)
-
-        for resume in db.query(Resume).filter(Resume.student_id == student.id).all():
-            if resume.file_url:
-                files_to_remove.append(resume.file_url)
-        db.query(Resume).filter(Resume.student_id == student.id).delete(synchronize_session=False)
-
-        db.query(PrepNote).filter(PrepNote.student_id == student.id).delete(synchronize_session=False)
-        db.query(DailyPlan).filter(DailyPlan.student_id == student.id).delete(synchronize_session=False)
-
-        user_id = student.user_id
-        db.query(Student).filter(Student.id == student.id).delete(synchronize_session=False)
-        if user_id:
-            db.query(AIUsageLog).filter(AIUsageLog.user_id == user_id).delete(synchronize_session=False)
-            db.query(User).filter(User.id == user_id).delete(synchronize_session=False)
-
-        db.commit()
+        accounts.delete_student(db, student)
     except Exception as e:
-        db.rollback()
         return {"error": "Student deletion failed", "detail": str(e)}
-
-    for url in files_to_remove:
-        path = os.path.join(os.getcwd(), url.lstrip("/"))
-        try:
-            if os.path.exists(path):
-                os.remove(path)
-        except OSError as e:
-            print(f"Could not remove {path}: {e}")
-
     return {"message": "Student deleted successfully"}
 
 @router.get("/jobs")
@@ -414,7 +371,7 @@ def get_company_details(
         "id": company.id,
         "name": company.name,
         "email": company.official_email,
-        "profile_pic_url": profile_pic_url,
+        "profile_pic_url": signed_url(profile_pic_url),
         "total_jobs": len(jobs),
         "jobs": job_details
     }
@@ -465,7 +422,7 @@ def get_student_details(
         "name": student.name,
         "email": email,
         "college": student.college,
-        "profile_pic_url": profile_pic_url,
+        "profile_pic_url": signed_url(profile_pic_url),
         "resume_score": resume.overall_score if resume else None,
         "applications_count": len(apps),
         "interviews": interviews,

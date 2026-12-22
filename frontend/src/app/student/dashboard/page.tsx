@@ -480,7 +480,7 @@ export default function StudentDashboard() {
              <div className="bg-orange-50 border border-orange-100 px-4 py-2 rounded-xl flex items-center shadow-sm">
                 <span className="text-xl mr-2">🔥</span>
                 <div>
-                  <p className="text-xs font-bold text-orange-600 uppercase tracking-wider">Streak</p>
+                  <p className="text-xs font-bold text-orange-700 uppercase tracking-wider">Streak</p>
                   <p className="text-lg font-black text-slate-900">{gamification.current_streak} Days</p>
                 </div>
              </div>
@@ -586,6 +586,16 @@ export default function StudentDashboard() {
                 onDragLeave={() => setIsDragging(false)}
                 onDrop={handleDrop}
                 onClick={() => { if (uploadStatus === "idle" || uploadStatus === "error") fileInputRef.current?.click(); }}
+                {...(uploadStatus === "idle" && {
+                  role: "button",
+                  tabIndex: 0,
+                  onKeyDown: (e: React.KeyboardEvent) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      fileInputRef.current?.click();
+                    }
+                  },
+                })}
               >
                 <div className="flex flex-col items-center justify-center space-y-4">
                   {uploadStatus === "idle" && (

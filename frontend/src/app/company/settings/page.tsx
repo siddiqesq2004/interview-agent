@@ -91,13 +91,15 @@ export default function SettingsPage() {
                 ) : (
                   <span className="text-4xl font-bold text-slate-300 uppercase">{profile?.name?.charAt(0)}</span>
                 )}
-                <div 
-                  className="absolute inset-0 bg-black/50 flex flex-col items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
+                <button
+                  type="button"
+                  aria-label="Change company logo"
+                  className="absolute inset-0 bg-black/50 flex flex-col items-center justify-center opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity cursor-pointer"
                   onClick={() => fileInputRef.current?.click()}
                 >
                   <Upload className="w-6 h-6 text-white mb-1" />
                   <span className="text-xs text-white font-medium">{uploading ? "Uploading..." : "Change Logo"}</span>
-                </div>
+                </button>
               </div>
               <input 
                 type="file" 
@@ -116,16 +118,16 @@ export default function SettingsPage() {
           <div className="flex-1 space-y-6">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div className="md:col-span-2">
-                <label className="block text-sm font-medium text-slate-600 mb-1">Company Name</label>
-                <input type="text" disabled value={profile?.name || ""} className="w-full bg-slate-50 border border-slate-200 rounded-lg px-4 py-2 text-slate-600 opacity-80 cursor-not-allowed" />
+                <label htmlFor="company-name" className="block text-sm font-medium text-slate-600 mb-1">Company Name</label>
+                <input id="company-name" type="text" disabled value={profile?.name || ""} className="w-full bg-slate-50 border border-slate-200 rounded-lg px-4 py-2 text-slate-600 opacity-80 cursor-not-allowed" />
               </div>
               <div>
-                <label className="block text-sm font-medium text-slate-600 mb-1">Official Email</label>
-                <input type="email" disabled value={profile?.official_email || ""} className="w-full bg-slate-50 border border-slate-200 rounded-lg px-4 py-2 text-slate-600 opacity-80 cursor-not-allowed" />
+                <label htmlFor="official-email" className="block text-sm font-medium text-slate-600 mb-1">Official Email</label>
+                <input id="official-email" type="email" disabled value={profile?.official_email || ""} className="w-full bg-slate-50 border border-slate-200 rounded-lg px-4 py-2 text-slate-600 opacity-80 cursor-not-allowed" />
               </div>
               <div>
-                <label className="block text-sm font-medium text-slate-600 mb-1">Phone Number</label>
-                <input type="text" disabled value={profile?.phone || ""} className="w-full bg-slate-50 border border-slate-200 rounded-lg px-4 py-2 text-slate-600 opacity-80 cursor-not-allowed" />
+                <label htmlFor="phone-number" className="block text-sm font-medium text-slate-600 mb-1">Phone Number</label>
+                <input id="phone-number" type="text" disabled value={profile?.phone || ""} className="w-full bg-slate-50 border border-slate-200 rounded-lg px-4 py-2 text-slate-600 opacity-80 cursor-not-allowed" />
               </div>
             </div>
             

@@ -4,6 +4,7 @@ from app.api import deps
 from app.services import plan
 from app.models.user import User
 from app.models.all_models import Student, Job, Application, ApplicationStatus
+from app.services.files import signed_url
 from pydantic import BaseModel
 
 router = APIRouter()
@@ -22,10 +23,35 @@ def get_student_profile(
         "id": student.id,
         "name": student.name,
         "college": student.college,
-        "profile_pic_url": current_user.profile_pic_url,
+        "profile_pic_url": signed_url(current_user.profile_pic_url),
         "email": current_user.email,
         "access": plan.get_access(student),
     }
+
+class AccountDeletion(BaseModel):
+    # The student types their own email to confirm.
+    confirm_email: str
+
+
+@router.delete("/me")
+def delete_my_account(
+    body: AccountDeletion,
+    db: Session = Depends(deps.get_db),
+    current_user: User = Depends(deps.get_current_active_student)
+):
+    """Permanently delete the signed-in student's account, data and files."""
+    if body.confirm_email.strip().lower() != current_user.email.lower():
+        raise HTTPException(status_code=400, detail="That doesn't match the email on your account")
+    student = db.query(Student).filter(Student.user_id == current_user.id).first()
+    if not student:
+        raise HTTPException(status_code=404, detail="Student profile not found")
+    from app.services import accounts
+    try:
+        accounts.delete_student(db, student)
+    except Exception as e:
+        print(f"Account deletion failed for user {current_user.id}: {e}")
+        raise HTTPException(status_code=500, detail="We couldn't delete your account. Please try again or email us.")
+    return {"message": "Your account and data have been deleted"}
 
 @router.get("/resumes/latest", dependencies=[Depends(plan.require("overview"))])
 def get_latest_resume(
@@ -50,7 +76,7 @@ def get_latest_resume(
 
     return {
         "id": resume.id,
-        "file_url": resume.file_url,
+        "file_url": signed_url(resume.file_url),
         "overall_score": resume.overall_score,
         "created_at": resume.created_at,
         "analysis": analysis_data

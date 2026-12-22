@@ -54,7 +54,7 @@ function ResetPasswordContent() {
     return (
       <div className="min-h-screen flex items-center justify-center bg-convolvulus p-4">
         <div className="max-w-md w-full bg-white border border-slate-200 p-8 rounded-2xl shadow-xl text-center">
-          <h2 className="text-2xl font-bold text-slate-900 mb-4">Invalid Link</h2>
+          <h1 className="text-2xl font-bold text-slate-900 mb-4">Invalid Link</h1>
           <p className="text-slate-600 mb-6">This password reset link is invalid or missing the security token.</p>
           <Link href="/auth/forgot-password" className="text-imperial font-semibold hover:underline">
             Request a new link
@@ -67,20 +67,20 @@ function ResetPasswordContent() {
   return (
     <div className="min-h-screen flex items-center justify-center bg-convolvulus p-4">
       <div className="max-w-md w-full bg-white border border-slate-200 p-8 rounded-2xl shadow-xl">
-        <h2 className="text-3xl font-bold text-slate-900 mb-2 text-center">Create New Password</h2>
+        <h1 className="text-3xl font-bold text-slate-900 mb-2 text-center">Create New Password</h1>
         <p className="text-slate-600 text-center mb-8">Please enter your new password below.</p>
 
         {error && (
-          <div className="bg-red-50 border border-red-200 text-red-600 p-3 rounded-lg mb-6 text-sm">
+          <div role="alert" className="bg-red-50 border border-red-200 text-red-700 p-3 rounded-lg mb-6 text-sm">
             {error}
           </div>
         )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">New Password</label>
+            <label htmlFor="new-password" className="block text-sm font-medium text-slate-700 mb-1">New Password</label>
             <div className="relative">
-              <input
+              <input id="new-password"
                 type={showPassword ? "text" : "password"}
                 required
                 className="w-full bg-slate-50 border border-slate-300 rounded-lg px-4 py-2 text-slate-900 focus:outline-none focus:ring-2 focus:ring-imperial focus:border-transparent transition pr-10"
@@ -91,7 +91,8 @@ function ResetPasswordContent() {
               <button
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors"
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-700 transition-colors"
               >
                 {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
               </button>
@@ -99,8 +100,8 @@ function ResetPasswordContent() {
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">Confirm New Password</label>
-            <input
+            <label htmlFor="confirm-new-password" className="block text-sm font-medium text-slate-700 mb-1">Confirm New Password</label>
+            <input id="confirm-new-password"
               type={showPassword ? "text" : "password"}
               required
               className="w-full bg-slate-50 border border-slate-300 rounded-lg px-4 py-2 text-slate-900 focus:outline-none focus:ring-2 focus:ring-imperial focus:border-transparent transition"

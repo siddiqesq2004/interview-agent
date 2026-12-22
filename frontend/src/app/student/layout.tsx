@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import LegalStrip from "@/components/landing/LegalStrip";
 import { usePathname, useRouter } from "next/navigation";
 import { 
   LayoutDashboard, 
@@ -109,7 +110,7 @@ export default function StudentLayout({
       <aside className="w-72 bg-imperial flex flex-col hidden md:flex shadow-2xl z-20">
         {/* Brand */}
         <div className="p-6 border-b border-white/10 flex items-center space-x-3">
-          <img src="/logo.png" alt="Logo" className="w-14 h-14 object-contain" />
+          <img src="/logo.png" alt="" className="w-14 h-14 object-contain" />
           <span className="text-xl font-bold text-white leading-tight">
             Interview Agent
           </span>
@@ -180,10 +181,10 @@ export default function StudentLayout({
         {/* Mobile Header */}
         <header className="md:hidden p-4 bg-imperial text-white shadow-md flex justify-between items-center z-10">
           <span className="font-bold flex items-center space-x-2">
-            <img src="/logo.png" alt="Logo" className="w-8 h-8 object-contain" />
+            <img src="/logo.png" alt="" className="w-8 h-8 object-contain" />
             <span>Interview Agent</span>
           </span>
-          <button onClick={handleLogout} className="p-2 text-blue-200">
+          <button type="button" aria-label="Sign out" onClick={handleLogout} className="p-2 text-blue-200">
             <LogOut className="w-5 h-5" />
           </button>
         </header>
@@ -198,6 +199,7 @@ export default function StudentLayout({
               children
             )}
           </div>
+          <LegalStrip className="mt-10" />
         </div>
       </main>
     </div>

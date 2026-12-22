@@ -34,7 +34,7 @@ const FAQ: FaqItem[] = [
   },
   {
     q: "Who can see my snapshots?",
-    a: "Only the company you are interviewing with. They appear in that company's proctoring log for your interview.",
+    a: "The company you are interviewing with, in its proctoring log for your interview, and the authorised staff who run Interview Agent. Snapshots from resume-based practice interviews are not shown to companies.",
   },
   {
     q: "Do I answer by speaking or typing?",
@@ -57,8 +57,12 @@ const FAQ: FaqItem[] = [
     a: "Separate scores for fluency, conceptual understanding, technical accuracy and problem solving, with a short summary of your strengths and what to work on.",
   },
   {
+    q: "Is it free?",
+    a: "Your first 7 days are free and open Daily Prep. Job matching, mock interviews, applications, notes and the leaderboard need a paid plan. Nothing is charged automatically: the plan starts only when you choose to pay, and it does not renew by itself. Paid plans are not refundable except for payment errors.",
+  },
+  {
     q: "What happens to my data?",
-    a: "Your resume, answers and snapshots are used to run and score your interviews, and are shared only with the companies you apply to. Answer audio is deleted once it has been transcribed. The privacy policy has the details, including how to delete your account.",
+    a: "Your resume, answers and snapshots are used to run and score your interviews, and are shared only with the companies you apply to. Answer audio is deleted once it has been transcribed. The privacy policy has the details, and you can delete your account from Settings.",
   },
 ];
 
@@ -162,6 +166,9 @@ export default function Home() {
                     <ArrowRight className="w-[18px] h-[18px] transition-transform group-hover:translate-x-0.5" strokeWidth={1.5} />
                   </Link>
                 </motion.div>
+                <motion.p variants={itemVariants} className="mt-4 max-w-xl text-sm text-convolvulus/75">
+                  Free for 7 days with Daily Prep. Matching, applications and interviews need a paid plan. No automatic charges.
+                </motion.p>
               </motion.div>
 
               <motion.div
