@@ -7,7 +7,7 @@ export const BUSINESS = {
   /** Date of the current legal pages. Keep TERMS_VERSION in backend config.py in step. */
   updated: "22 December 2026",
   // Shown wherever they are filled in, and left out while empty.
-  address: "",
+  address: "Coimbatore, Tamil Nadu, India",
   cin: "",
   gstin: "",
   phone: "",
@@ -16,7 +16,7 @@ export const BUSINESS = {
 
 /** Registered details as label/value rows, only the ones we have. */
 export const BUSINESS_DETAILS = [
-  { label: "Registered office", value: BUSINESS.address },
+  { label: "Address", value: BUSINESS.address },
   { label: "CIN", value: BUSINESS.cin },
   { label: "GSTIN", value: BUSINESS.gstin },
   { label: "Phone", value: BUSINESS.phone },

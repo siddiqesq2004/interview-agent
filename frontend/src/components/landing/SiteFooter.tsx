@@ -47,6 +47,7 @@ export default function SiteFooter() {
             {BUSINESS.product} is a product of <span className="font-medium text-[#0E1430]">{BUSINESS.company}</span>.
           </p>
           <p className="mt-2 text-[15px] text-[#4B5168]">
+            Support and grievances:{" "}
             <a href={`mailto:${BUSINESS.email}`} className="underline underline-offset-4 hover:text-[#0E1430]">
               {BUSINESS.email}
             </a>
