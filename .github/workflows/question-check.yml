@@ -18,13 +18,8 @@ jobs:
           script: |
             # Reads only. This log is public, so nothing from the server log is
             # printed except the fixed phrases matched below.
-            docker inspect celery_worker -f 'state={{.State.Status}} restarts={{.RestartCount}} started={{.State.StartedAt}}'
-            KNOWN='[0-9]{3} (Client|Server) Error|Read timed out|Max retries exceeded|Connection aborted|Unterminated string|Expecting value|Expecting .,. delimiter|Extra data|Invalid control character|AI generated less than 5 questions|CLAUDE_API_KEY is not configured|psycopg2\.[A-Za-z.]+|sqlalchemy\.[A-Za-z.]+'
-            for WHAT in 'Error generating questions' 'Error calling Claude API'; do
-              echo "--- $WHAT: total, then by reason"
-              docker logs celery_worker 2>&1 | grep -c "$WHAT" || true
-              docker logs celery_worker 2>&1 | grep "$WHAT" | grep -oE "$KNOWN" | sort | uniq -c || true
+            KNOWN='SSLError|CERTIFICATE_VERIFY_FAILED|UNEXPECTED_EOF_WHILE_READING|SSLEOFError|NameResolutionError|Temporary failure in name resolution|Name or service not known|ConnectTimeoutError|NewConnectionError|Connection refused|Network is unreachable|No route to host|Connection reset by peer|RemoteDisconnected|ProxyError'
+            echo "--- connection failure type, one line per failure"
+            docker logs celery_worker 2>&1 | grep 'Error generating questions' | while IFS= read -r L; do
+              printf '%s' "$L" | grep -oE "$KNOWN" | sort -u | paste -sd' ' || true
             done
-            echo "--- question tasks: received / succeeded"
-            docker logs celery_worker 2>&1 | grep -c 'generate_interview_questions.*received' || true
-            docker logs celery_worker 2>&1 | grep -c 'generate_interview_questions.*succeeded' || true

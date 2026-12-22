@@ -222,8 +222,17 @@ def get_interview_status(
             usage.refund(db, usage.INTERVIEW, interview.id)
             db.commit()
     
+    failure_reason = None
+    if interview.status == "FAILED":
+        # Only ask for a new resume when the resume really is the problem.
+        resume = db.query(Resume).filter(Resume.id == interview.application.resume_id).first()
+        has_text = bool(resume and (resume.extracted_text or "").strip())
+        failure_reason = "AI_UNAVAILABLE" if has_text else "RESUME_UNREADABLE"
+
     return {
         "status": interview.status,
+        "failure_reason": failure_reason,
+        "application_id": interview.application_id,
         "question_count": question_count,
         "is_ready": question_count >= 5,
         "is_mock": interview.application.is_mock

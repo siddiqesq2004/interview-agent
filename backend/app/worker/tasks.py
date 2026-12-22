@@ -121,20 +121,15 @@ def generate_interview_questions(interview_id: int):
             resume_text = resume.extracted_text if resume else "Candidate resume not available."
             
             from app.core.config import settings
-            import requests
-            import json
+            from app.services import question_generation
 
             api_key = settings.CLAUDE_API_KEY
             if not api_key:
                 raise Exception("CLAUDE_API_KEY is not configured.")
 
-            headers = {
-                "x-api-key": api_key,
-                "anthropic-version": "2023-06-01",
-                "content-type": "application/json"
-            }
-            
             if job and job.source == "SYSTEM_RESUME_MOCK":
+                if not (resume_text or "").strip():
+                    raise Exception("The resume has no readable text")
                 system_prompt = """You are an expert AI interviewer.
 Your task is to generate EXACTLY 5 interview questions based solely on the candidate's Resume.
 
@@ -181,46 +176,9 @@ Schema:
 }"""
                 user_content = f"Job Title: {job_title}\nJob Requirements: {job_reqs}\nJob Skills: {job_skills}\n\nCandidate Resume:\n{resume_text}"
 
-            payload = {
-                "model": "claude-haiku-4-5-20251001",
-                "system": system_prompt,
-                "max_tokens": 1024,
-                "temperature": 0.7,
-                "messages": [
-                    {
-                        "role": "user",
-                        "content": user_content
-                    }
-                ]
-            }
+            questions = question_generation.generate(api_key, system_prompt, user_content)
 
-            response = requests.post(
-                "https://api.anthropic.com/v1/messages",
-                headers=headers,
-                json=payload,
-                timeout=45
-            )
-            response.raise_for_status()
-            data = response.json()
-            
-            result_text = data["content"][0]["text"].strip()
-            
-            if result_text.startswith("```json"):
-                result_text = result_text[7:]
-            if result_text.startswith("```"):
-                result_text = result_text[3:]
-            if result_text.endswith("```"):
-                result_text = result_text[:-3]
-            result_text = result_text.strip()
-            
-            parsed_json = json.loads(result_text)
-            questions = parsed_json.get("questions", [])
-            
-            if len(questions) < 5:
-                raise Exception("AI generated less than 5 questions")
-                
-            # Only add first 5 if they generated more
-            for i, q_text in enumerate(questions[:5]):
+            for i, q_text in enumerate(questions):
                 q = InterviewQuestion(
                     interview_id=interview.id,
                     question_number=i+1,
