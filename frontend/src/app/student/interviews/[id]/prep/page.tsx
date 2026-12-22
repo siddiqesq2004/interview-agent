@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState, useRef } from "react";
 import { useRouter, useParams } from "next/navigation";
-import { Play, BrainCircuit, CheckCircle2, Video, Mic, AlertCircle, UploadCloud } from "lucide-react";
+import { Play, BrainCircuit, CheckCircle2, Video, Mic, AlertCircle, UploadCloud, RotateCw } from "lucide-react";
 
 export default function InterviewPrepPage() {
   const router = useRouter();
@@ -12,6 +12,9 @@ export default function InterviewPrepPage() {
   const [isReady, setIsReady] = useState(false);
   const [micTested, setMicTested] = useState(false);
   const [camTested, setCamTested] = useState(false);
+  const [failureReason, setFailureReason] = useState<string | null>(null);
+  const [applicationId, setApplicationId] = useState<number | null>(null);
+  const [retrying, setRetrying] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [modelsPreloading, setModelsPreloading] = useState(true);
   const [preloadProgress, setPreloadProgress] = useState(0);
@@ -80,6 +83,8 @@ export default function InterviewPrepPage() {
           const data = await res.json();
           setStatus(data.status);
           setQuestionCount(data.question_count);
+          setFailureReason(data.failure_reason ?? null);
+          setApplicationId(data.application_id ?? null);
           if (data.status === "FAILED") {
             clearInterval(interval);
           } else if (data.is_ready) {
@@ -119,6 +124,27 @@ export default function InterviewPrepPage() {
     }
   };
 
+  const handleRetry = async () => {
+    const token = localStorage.getItem("token");
+    setRetrying(true);
+    try {
+      const res = await fetch(`/api/v1/interviews/${applicationId}/start`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      if (res.ok) {
+        window.location.reload();
+        return;
+      }
+      const errorData = await res.json();
+      alert(errorData.detail || "Couldn't try again. Please try later.");
+    } catch (err) {
+      console.error(err);
+      alert("Couldn't reach the server. Check your connection and try again.");
+    }
+    setRetrying(false);
+  };
+
   const handleResumeUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     if (!e.target.files || e.target.files.length === 0) return;
     const file = e.target.files[0];
@@ -151,6 +177,8 @@ export default function InterviewPrepPage() {
       setUploading(false);
     }
   };
+
+  const resumeUnreadable = status === "FAILED" && failureReason === "RESUME_UNREADABLE";
 
   return (
     <div className="min-h-screen bg-convolvulus flex items-center justify-center p-6 font-sans">
@@ -189,9 +217,16 @@ export default function InterviewPrepPage() {
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
                   <span className="text-slate-600 flex items-center">
-                    <CheckCircle2 className="w-5 h-5 mr-2 text-emerald-500" /> Resume Parsed
+                    {resumeUnreadable ? (
+                      <AlertCircle className="w-5 h-5 mr-2 text-red-500" />
+                    ) : (
+                      <CheckCircle2 className="w-5 h-5 mr-2 text-emerald-500" />
+                    )}
+                    Resume Parsed
                   </span>
-                  <span className="text-emerald-600 font-bold text-sm">Done</span>
+                  <span className={`${resumeUnreadable ? "text-red-600" : "text-emerald-600"} font-bold text-sm`}>
+                    {resumeUnreadable ? "Failed" : "Done"}
+                  </span>
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="text-slate-600 flex items-center">
@@ -248,29 +283,44 @@ export default function InterviewPrepPage() {
               {status === "FAILED" && (
                 <div className="mt-6 pt-6 border-t border-slate-200">
                   <div className="bg-red-50 text-red-700 p-4 rounded-xl border border-red-200 text-sm text-center font-medium mb-4">
-                    AI generation failed because a valid resume was not found. Please upload your resume now.
+                    {resumeUnreadable
+                      ? "We couldn't read any text in your resume. Please upload a PDF with selectable text, not a scan or photo."
+                      : "We couldn't create your questions this time. Your resume is fine, and this didn't use up an interview. Please try again."}
                   </div>
                   
-                  <input 
-                    type="file" 
-                    accept="application/pdf" 
-                    className="hidden" 
-                    ref={fileInputRef}
-                    onChange={handleResumeUpload}
-                  />
+                  {resumeUnreadable ? (
+                    <>
+                      <input 
+                        type="file" 
+                        accept="application/pdf" 
+                        className="hidden" 
+                        ref={fileInputRef}
+                        onChange={handleResumeUpload}
+                      />
                   
-                  <button 
-                    onClick={() => fileInputRef.current?.click()}
-                    disabled={uploading}
-                    className="w-full bg-imperial hover:bg-imperial/90 text-white px-4 py-3 rounded-xl font-bold transition-all shadow-md flex items-center justify-center disabled:opacity-50"
-                  >
-                    {uploading ? (
-                      <div className="w-5 h-5 mr-2 rounded-full border-2 border-white border-t-transparent animate-spin"></div>
-                    ) : (
-                      <UploadCloud className="w-5 h-5 mr-2" />
-                    )}
-                    {uploading ? "Uploading & Analyzing..." : "Upload Resume (.pdf)"}
-                  </button>
+                      <button 
+                        onClick={() => fileInputRef.current?.click()}
+                        disabled={uploading}
+                        className="w-full bg-imperial hover:bg-imperial/90 text-white px-4 py-3 rounded-xl font-bold transition-all shadow-md flex items-center justify-center disabled:opacity-50"
+                      >
+                        {uploading ? (
+                          <div className="w-5 h-5 mr-2 rounded-full border-2 border-white border-t-transparent animate-spin"></div>
+                        ) : (
+                          <UploadCloud className="w-5 h-5 mr-2" />
+                        )}
+                        {uploading ? "Uploading & Analyzing..." : "Upload Resume (.pdf)"}
+                      </button>
+                    </>
+                  ) : (
+                    <button
+                      onClick={handleRetry}
+                      disabled={retrying || applicationId === null}
+                      className="w-full bg-imperial hover:bg-imperial/90 text-white px-4 py-3 rounded-xl font-bold transition-all shadow-md flex items-center justify-center disabled:opacity-50"
+                    >
+                      <RotateCw className={`w-5 h-5 mr-2 ${retrying ? "animate-spin" : ""}`} />
+                      {retrying ? "Trying again..." : "Try again"}
+                    </button>
+                  )}
                 </div>
               )}
             </div>
