@@ -139,6 +139,7 @@ async def interview_student(session, ws_base, iv, answer_seconds, drop_after_que
         attempt += 1
         try:
             async with session.ws_connect(url, heartbeat=None, max_msg_size=50 * 1024 * 1024) as ws:
+                await ws.send_str(json.dumps({"action": "auth", "token": iv["token"]}))
                 last_ping = time.monotonic()
                 current_qid = None
                 async for msg in ws:
