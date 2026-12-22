@@ -4,10 +4,12 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Eye, EyeOff } from "lucide-react";
 
+import GoogleAuth, { GoogleFinishSignup, type GoogleSignup } from "@/components/GoogleAuth";
 import Turnstile, { type TurnstileHandle } from "@/components/Turnstile";
 
 export default function StudentRegisterPage() {
   const router = useRouter();
+  const [googleSignup, setGoogleSignup] = useState<GoogleSignup | null>(null);
   const [step, setStep] = useState<1 | 2>(1);
   const [formData, setFormData] = useState({
     name: "",
@@ -94,6 +96,10 @@ export default function StudentRegisterPage() {
     }
   };
 
+  if (googleSignup) {
+    return <GoogleFinishSignup signup={googleSignup} onCancel={() => setGoogleSignup(null)} />;
+  }
+
   return (
     <div className="min-h-screen flex items-center justify-center bg-convolvulus p-4 py-12">
       <div className="max-w-xl w-full bg-white border border-slate-200 p-8 rounded-2xl shadow-xl">
@@ -109,6 +115,8 @@ export default function StudentRegisterPage() {
             {error}
           </div>
         )}
+
+        {step === 1 && <GoogleAuth text="signup_with" onError={setError} onNeedsSignup={setGoogleSignup} />}
 
         {step === 1 ? (
           <form onSubmit={handleSubmit} className="space-y-5">

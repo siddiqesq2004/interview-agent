@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Eye, EyeOff } from "lucide-react";
 import { Suspense } from "react";
+import GoogleAuth, { GoogleFinishSignup, type GoogleSignup } from "@/components/GoogleAuth";
 import Turnstile, { type TurnstileHandle } from "@/components/Turnstile";
 
 function LoginContent() {
@@ -14,6 +15,7 @@ function LoginContent() {
   const [loading, setLoading] = useState(false);
   const [turnstileToken, setTurnstileToken] = useState("");
   const turnstileRef = useRef<TurnstileHandle>(null);
+  const [googleSignup, setGoogleSignup] = useState<GoogleSignup | null>(null);
   const router = useRouter();
   const searchParams = useSearchParams();
   const resetSuccess = searchParams.get("reset") === "success";
@@ -66,6 +68,10 @@ function LoginContent() {
     }
   };
 
+  if (googleSignup) {
+    return <GoogleFinishSignup signup={googleSignup} onCancel={() => setGoogleSignup(null)} />;
+  }
+
   return (
     <div className="min-h-screen flex items-center justify-center bg-convolvulus p-4">
       <div className="max-w-md w-full bg-white border border-slate-200 p-8 rounded-2xl shadow-xl">
@@ -84,6 +90,8 @@ function LoginContent() {
             {error}
           </div>
         )}
+
+        <GoogleAuth text="signin_with" onError={setError} onNeedsSignup={setGoogleSignup} />
 
         <form onSubmit={handleLogin} className="space-y-4">
           <div>

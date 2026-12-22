@@ -17,7 +17,7 @@ export default function CookiesPage() {
   return (
     <LegalPage
       title="Cookie policy"
-      intro={`${BUSINESS.product} stores only what it needs to work. There are no analytics, advertising or tracking cookies, and no third-party embeds.`}
+      intro={`${BUSINESS.product} stores only what it needs to work. There are no analytics, advertising or tracking cookies.`}
     >
       <Section title="What we store">
         <div className="overflow-x-auto rounded-xl border border-[#0E1430]/[0.08] bg-white">
@@ -43,6 +43,10 @@ export default function CookiesPage() {
           </table>
         </div>
         <p>Both are strictly necessary, so the site does not ask for consent before setting them.</p>
+      </Section>
+
+      <Section title="Third parties">
+        <p>The sign-in and student sign-up pages load the &ldquo;Sign in with Google&rdquo; button from Google. Google may read or set its own cookies there, under <a href="https://policies.google.com/privacy">Google&apos;s privacy policy</a>. You can sign in with your email and password instead.</p>
       </Section>
 
       <Section title="Camera and microphone">
