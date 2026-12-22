@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, WebSocket, WebSocketDisco
 from sqlalchemy.orm import Session
 from app.api import deps
 from app.services import plan
-from app.models.user import User
+from app.models.user import User, UserRole
 from app.models.all_models import Interview, Application, InterviewQuestion, Resume, Student, Job, ApplicationStatus
 from pydantic import BaseModel
 import PyPDF2
@@ -351,6 +351,26 @@ def _append_report(db, interview_id: int, key: str, entry: dict):
     return interview
 
 
+# The room page sends its login token as the first message, right after connecting.
+WS_AUTH_TIMEOUT_SECONDS = 10
+
+
+async def _receive_login(websocket: WebSocket):
+    """Wait for the first message, {"action": "auth", "token": "..."}.
+    Returns (user id or None, whether a login was sent at all). The token travels
+    as a message, not in the address, so it never ends up in server logs."""
+    import asyncio
+    import json
+    try:
+        data = json.loads(await asyncio.wait_for(websocket.receive_text(), timeout=WS_AUTH_TIMEOUT_SECONDS))
+    except (asyncio.TimeoutError, ValueError, KeyError):
+        return None, False
+    if not isinstance(data, dict) or data.get("action") != "auth":
+        return None, False
+    token = data.get("token")
+    return (deps.user_id_from_token(token) if isinstance(token, str) else None), True
+
+
 @router.websocket("/{interview_id}/ws")
 async def websocket_endpoint(websocket: WebSocket, interview_id: int):
     import asyncio
@@ -378,12 +398,29 @@ async def websocket_endpoint(websocket: WebSocket, interview_id: int):
     heartbeat_task = None
 
     try:
+        user_id, login_sent = await _receive_login(websocket)
+        if user_id is None:
+            # "not found" makes room pages opened before this check existed stop
+            # and show their Reload button; after a reload the interview continues.
+            message = (
+                "Your login was not found or has expired. Please sign in again. Your progress is saved."
+                if login_sent else
+                "Your login was not found. Please reload this page and your interview will continue where you left off."
+            )
+            await websocket.send_json({"type": "error", "code": "login" if login_sent else "reload", "message": message})
+            await websocket.close(code=1008)
+            return
+
         def _load():
             iv = db.query(Interview).filter(Interview.id == interview_id).first()
-            if not iv:
+            app_ = db.query(Application).filter(Application.id == iv.application_id).first() if iv else None
+            # Only the student who owns the interview may enter the room.
+            owner = db.query(User).join(Student, Student.user_id == User.id).filter(
+                Student.id == app_.student_id, User.id == user_id, User.role == UserRole.STUDENT
+            ).first() if app_ else None
+            if not owner:
                 db.commit()
                 return None, None, None, None, []
-            app_ = db.query(Application).filter(Application.id == iv.application_id).first()
             job_ = db.query(Job).filter(Job.id == app_.job_id).first() if app_ else None
             resume_ = db.query(Resume).filter(Resume.id == app_.resume_id).first() if app_ else None
             qs = db.query(InterviewQuestion).filter(InterviewQuestion.interview_id == interview_id).order_by(InterviewQuestion.id).all()
@@ -393,7 +430,7 @@ async def websocket_endpoint(websocket: WebSocket, interview_id: int):
         interview, application, job, resume, questions = await run_db(_load)
         if not interview:
             await websocket.send_json({"type": "error", "message": "Interview not found"})
-            await websocket.close()
+            await websocket.close(code=1008)
             return
 
         if interview.status == "DISQUALIFIED":
@@ -596,7 +633,10 @@ async def websocket_endpoint(websocket: WebSocket, interview_id: int):
                     )
 
                     def _save_answer():
-                        q_record = db.query(InterviewQuestion).filter(InterviewQuestion.id == question_id).first()
+                        q_record = db.query(InterviewQuestion).filter(
+                            InterviewQuestion.id == question_id,
+                            InterviewQuestion.interview_id == interview_id
+                        ).first()
                         if q_record:
                             q_record.answer_transcript = transcript
                         db.commit()
@@ -678,7 +718,7 @@ async def websocket_endpoint(websocket: WebSocket, interview_id: int):
         except Exception:
             pass
         try:
-            await websocket.send_json({"type": "error", "message": str(e)})
+            await websocket.send_json({"type": "error", "message": "Temporary server problem. Reconnecting..."})
         except Exception:
             pass
     finally:

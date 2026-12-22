@@ -37,6 +37,7 @@ export default function InterviewRoomPage() {
   const [isAiSpeaking, setIsAiSpeaking] = useState(false);
   const [currentQuestionId, setCurrentQuestionId] = useState<number | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [needsLogin, setNeedsLogin] = useState(false);
   
   const [queueInfo, setQueueInfo] = useState<QueueInfo | null>(null);
   const [reconnectAttempt, setReconnectAttempt] = useState(0);
@@ -74,6 +75,9 @@ export default function InterviewRoomPage() {
       wsRef.current = ws;
 
       ws.onopen = () => {
+        // The server only lets the student who owns this interview in, so the
+        // login goes first on every connection (reconnects included).
+        ws.send(JSON.stringify({ action: "auth", token: localStorage.getItem("token") }));
         attempt = 0;
         setReconnectAttempt(0);
         setAiState(prev => (prev === "CONCLUSION" ? prev : "CONNECTED"));
@@ -102,6 +106,7 @@ export default function InterviewRoomPage() {
             }
             serverEnded = true;
             setErrorMessage(message);
+            setNeedsLogin(data.code === "login");
             setAiState("ERROR");
           } else if (data.type === "status") {
             setAiState(data.status);
@@ -485,10 +490,10 @@ export default function InterviewRoomPage() {
             <p className="font-bold mb-2">Interview Error</p>
             <p className="text-sm">{errorMessage || "An unexpected error occurred."}</p>
             <button
-              onClick={() => window.location.reload()}
+              onClick={() => (needsLogin ? router.push("/auth/login") : window.location.reload())}
               className="mt-4 w-full bg-slate-800 hover:bg-slate-700 text-white font-bold py-2 px-4 rounded-lg text-sm"
             >
-              Reload Page
+              {needsLogin ? "Sign In" : "Reload Page"}
             </button>
           </div>
         </div>
