@@ -60,6 +60,7 @@ export default function PrivacyPage() {
           <li><strong>Anthropic (Claude API):</strong> resume text, job descriptions and answer transcripts are sent to Anthropic to generate questions, scores and feedback.</li>
           <li><strong>Cloudflare (Turnstile):</strong> checks that you are not a bot when you sign in, register or reset your password. It receives your IP address and technical details about your browser.</li>
           <li><strong>RapidAPI (JSearch):</strong> job search terms, such as a role and location, are sent to find job listings. Your name and contact details are not.</li>
+          <li><strong>Google (sign-in):</strong> our sign-in and student sign-up pages load Google&apos;s sign-in button, so Google receives technical data such as your IP address. If you use the button, Google sends us your name, email address and Google account ID. We never see your Google password.</li>
           <li><strong>Hostinger:</strong> hosts our servers, where your data is stored, and sends our emails.</li>
           <li><strong>Authorities:</strong> when the law requires it.</li>
         </ul>

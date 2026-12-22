@@ -36,6 +36,15 @@ try:
 except Exception as e:
     print(f"Migration error (safe to ignore if column exists): {e}")
 
+# Google sign-in.
+try:
+    with engine.begin() as conn:
+        conn.execute(text("SELECT pg_advisory_xact_lock(724501)"))
+        conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS google_sub VARCHAR;"))
+        conn.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS ix_users_google_sub ON users (google_sub);"))
+except Exception as e:
+    print(f"Migration error (safe to ignore if column exists): {e}")
+
 # Free trial / paid plan columns. Existing students get a trial that ends
 # FREE_TRIAL_DAYS after they signed up.
 try:

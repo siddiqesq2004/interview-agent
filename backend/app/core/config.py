@@ -46,6 +46,9 @@ class Settings(BaseSettings):
     TURNSTILE_SECRET_KEY: str = ""
     TURNSTILE_TIMEOUT_SECONDS: float = 8.0
 
+    # Google sign-in. The client ID is public (every visitor's browser sees it).
+    GOOGLE_CLIENT_ID: str = "53032442479-eqo8ht8gnrb9ds7hbrq0ktc2o8q9ff83.apps.googleusercontent.com"
+
     # --- Outgoing email ---
     # Name and address students see. EMAIL_FROM_ADDRESS defaults to SMTP_USERNAME;
     # set it when the SMTP login differs from the sender (e.g. Amazon SES, Brevo).

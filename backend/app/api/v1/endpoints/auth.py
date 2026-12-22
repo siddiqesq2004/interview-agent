@@ -1,6 +1,8 @@
 from datetime import datetime, timedelta
 from fastapi import APIRouter, Depends, HTTPException, status, UploadFile, File
 from fastapi.security import OAuth2PasswordRequestForm
+from sqlalchemy import func
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from app.db.session import SessionLocal
 from app.api import deps
@@ -9,10 +11,13 @@ from app.core.config import settings
 from app.models.user import User, UserRole
 from app.models.all_models import Company, Student
 from pydantic import BaseModel, EmailStr
+from typing import Optional
 import random
+import secrets
 import uuid
 import redis
 from app.services import files
+from app.services.google_auth import GoogleProfile, verify_google_credential
 from app.services.turnstile import require_turnstile
 from app.worker.email_tasks import send_verification_email, send_password_reset_email
 
@@ -40,6 +45,23 @@ class StudentRegister(BaseModel):
     college: str
     accept_terms: bool = False
     accept_privacy: bool = False
+
+class GoogleCredential(BaseModel):
+    credential: str
+
+class GoogleRegister(GoogleCredential):
+    name: str
+    college: str
+    accept_terms: bool = False
+    accept_privacy: bool = False
+
+class GoogleLoginResult(BaseModel):
+    # With an account: the token. Without one: what to prefill on the last sign-up step.
+    access_token: Optional[str] = None
+    token_type: str = "bearer"
+    needs_registration: bool = False
+    email: Optional[str] = None
+    name: Optional[str] = None
 
 class VerifyEmail(BaseModel):
     email: EmailStr
@@ -81,6 +103,87 @@ def login_access_token(
         user.id, expires_delta=access_token_expires
     )
     return {"access_token": access_token, "token_type": "bearer"}
+
+def _google_user(db: Session, profile: GoogleProfile) -> Optional[User]:
+    """The account this Google user signs in to, linking one with the same email."""
+    user = db.query(User).filter(User.google_sub == profile.sub).first()
+    if not user:
+        # Older accounts keep the email as it was typed, so ignore upper/lower case.
+        user = (
+            db.query(User)
+            .filter(func.lower(User.email) == profile.email)
+            .order_by(User.is_email_verified.desc().nullslast(), User.id)
+            .first()
+        )
+        if not user:
+            return None
+        if user.google_sub or not profile.owns_mailbox:
+            raise HTTPException(
+                status_code=400,
+                detail="An account with this email already exists. Please sign in with your password.",
+            )
+        if user.role == UserRole.STUDENT and not user.is_email_verified:
+            # Whoever registered never proved the email was theirs. Drop their
+            # password so they can't share the account with its real owner.
+            user.hashed_password = security.get_password_hash(secrets.token_urlsafe(32))
+        user.google_sub = profile.sub
+        if user.role == UserRole.STUDENT:
+            user.is_email_verified = True
+        db.commit()
+    if not user.is_active:
+        raise HTTPException(status_code=400, detail="Inactive user")
+    return user
+
+@router.get("/google/config")
+def google_config():
+    return {"client_id": settings.GOOGLE_CLIENT_ID}
+
+@router.post("/google", response_model=GoogleLoginResult)
+def google_login(data: GoogleCredential, db: Session = Depends(deps.get_db)):
+    """Sign in with Google. Never creates an account: that needs /google/register."""
+    profile = verify_google_credential(data.credential)
+    user = _google_user(db, profile)
+    if not user:
+        return GoogleLoginResult(needs_registration=True, email=profile.email, name=profile.name)
+    return GoogleLoginResult(access_token=security.create_access_token(user.id))
+
+@router.post("/google/register", response_model=Token)
+def google_register(data: GoogleRegister, db: Session = Depends(deps.get_db)):
+    """Create a student account for a Google user. The email needs no code: Google verified it."""
+    profile = verify_google_credential(data.credential)
+    user = _google_user(db, profile)
+    if not user:
+        name, college = data.name.strip(), data.college.strip()
+        if not name or not college:
+            raise HTTPException(status_code=400, detail="Please enter your name and college.")
+        require_consent(data.accept_terms, data.accept_privacy)
+        user = User(
+            email=profile.email,
+            google_sub=profile.sub,
+            # Unknown to anyone. "Forgot password" lets the student set their own.
+            hashed_password=security.get_password_hash(secrets.token_urlsafe(32)),
+            role=UserRole.STUDENT,
+            is_email_verified=True,
+            terms_accepted_at=datetime.utcnow(),
+            terms_version=settings.TERMS_VERSION,
+        )
+        db.add(user)
+        try:
+            db.flush()
+            db.add(Student(
+                user_id=user.id,
+                name=name,
+                college=college,
+                plan="free",
+                trial_ends_at=datetime.utcnow() + timedelta(days=settings.FREE_TRIAL_DAYS),
+            ))
+            db.commit()
+        except IntegrityError:  # Double click: the other request created the account.
+            db.rollback()
+            user = _google_user(db, profile)
+            if not user:
+                raise HTTPException(status_code=400, detail="Email already registered")
+    return {"access_token": security.create_access_token(user.id), "token_type": "bearer"}
 
 @router.post("/me/profile-picture")
 def upload_profile_picture(

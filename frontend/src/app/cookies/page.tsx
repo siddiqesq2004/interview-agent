@@ -19,7 +19,7 @@ export default function CookiesPage() {
   return (
     <LegalPage
       title="Cookie policy"
-      intro={`${BUSINESS.product} stores only what it needs to work. There are no analytics, advertising or tracking cookies, and one third party, Cloudflare, which protects our sign-in forms from bots.`}
+      intro={`${BUSINESS.product} stores only what it needs to work. There are no analytics, advertising or tracking cookies, and two third parties on our sign-in pages: Cloudflare, which keeps bots out, and Google, for people who sign in with Google.`}
     >
       <Section title="What we store">
         <div className="overflow-x-auto rounded-xl border border-[#0E1430]/[0.08] bg-white">
@@ -52,6 +52,11 @@ export default function CookiesPage() {
           The sign-in, registration and forgot password pages load Cloudflare Turnstile, a security check that keeps bots out.
           Cloudflare may read technical details about your browser and store what it needs to run the check. It is not used for
           advertising. See <a href="https://www.cloudflare.com/privacypolicy/" target="_blank" rel="noopener noreferrer">Cloudflare&apos;s privacy policy</a>.
+        </p>
+        <p>
+          The sign-in and student sign-up pages also load the &ldquo;Sign in with Google&rdquo; button from Google. Google may read
+          or set its own cookies there. See <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Google&apos;s privacy policy</a>.
+          You can sign in with your email and password instead.
         </p>
         <p>There are no embedded videos, maps, social media widgets or externally hosted fonts.</p>
       </Section>
